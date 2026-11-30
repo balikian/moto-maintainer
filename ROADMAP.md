@@ -397,6 +397,22 @@ released 2026-10-23, migration on production first; from
 - **Getting started** card at the top of Tasks (three steps, a link to
   help), hidden for good on that browser by Got it or X.
 - Help explains when Soon and Urgent start, with an example (Feedback #6).
+- 🔨 **Simpler task lists** (owner, 2026-11-30: "my Norden 901 has 39
+  tasks … it feels overwhelming"; built, PR open, not yet on test). Quick
+  checks ("Check radiator fan function") that share an interval and a start
+  point fold into one **Inspection** card or row (`lib/taskGroups.ts`,
+  `InspectionGroup.tsx`), with the checks inside and **Log all N checks**
+  (Log service opens with them ticked). A check is a name starting
+  check/inspect/test/read out…, without a job word (replace, adjust,
+  clean, lubricate…) and not about a key part (valves, brake pads, tires,
+  chain, sprockets, belt, plugs), which keep their own cards. "Do it with"
+  names the inspection once instead of each check. Each task also has a
+  one-line **why** (`taskWhy`) and the how-to links (see How-to for each
+  task). Display only: no database change. On a sample Norden-style
+  schedule, 35 rows under "When were these last done?" became 14 and 29
+  due cards became 10. Open: whether to group the whole interval
+  ("12-month service") instead; grouping in Log service, reminder emails
+  and push (they still list checks one by one).
 - 💤 **Overdue cards** ("somewhat overwhelming"): four options on the canvas
   https://claude.ai/artifact/3DgbY84PudX9M3xdG4JczD (A today's, B dot and
   bigger title, C status tag and thin line, D grouped rows). **On hold**
@@ -1365,6 +1381,14 @@ Ideas from the owner (2026-10-13), with first thoughts. Nothing decided yet.
     feature with a monthly limit.
   Suggested: manual page, YouTube search and "Ask your AI" first; in-app chat
   later, for Pro.
+  🔨 **Built 2026-11-30 (PR, not yet on test):** every task's details have
+  **How to do it**: Manual (the bike's manual link, when there is one),
+  YouTube (a search for year, make, model and the task's name) and Ask
+  ChatGPT / Ask Claude (`chatgpt.com/?q=`, `claude.ai/new?q=`, a question
+  naming the bike, the job and the manual link, asking for steps, tools,
+  torque specs with their source, and whether to leave it to a shop).
+  `lib/taskHelp.ts`, `TaskHowTo.tsx`. Still to do: check both prefill links
+  in the phone apps; the manual page number for each task; in-app chat.
 - **Affiliate links for supplies** (oil, filters, chain lube, brake fluid):
   e.g. Amazon Associates, RevZilla / Cycle Gear, OEM parts sites. Show them
   on the task card and when logging service. Needs an affiliate disclosure.

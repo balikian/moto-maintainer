@@ -27,14 +27,14 @@ import { bookedDates, type BookingInput } from '@/lib/bookings';
 import { todayIsoDate } from '@/lib/dates';
 import { splitJobs, type JobInput } from '@/lib/jobs';
 import { countTasksByStatus, findDefaultTask, hasStartPoint, scheduleOverlapsTasks, type TaskStart } from '@/lib/maintenance';
-import { fetchModelSchedule, fetchModelSpecs } from '@/lib/modelData';
+import { fetchManuals, fetchModelSchedule, fetchModelSpecs, isHttpUrl } from '@/lib/modelData';
 import { trackEvent } from '@/lib/analytics';
 import { shopSuggestions } from '@/lib/serviceVisits';
 import type { ShopInput } from '@/lib/shops';
 import { cleanBikeSpecs, cleanSpecValues, favoriteSpecRows, resolveSpecs, type BikeSpecs, type SpecValues } from '@/lib/specs';
 import { guessBatteryType } from '@/lib/storage';
 import { createClient } from '@/lib/supabase/client';
-import type { BikeJob, MaintenanceTask, ModelSchedule, ModelSpecs, Motorcycle, ServiceBooking, ServiceLog, Shop } from '@/lib/types';
+import type { BikeJob, BikeManual, MaintenanceTask, ModelSchedule, ModelSpecs, Motorcycle, ServiceBooking, ServiceLog, Shop } from '@/lib/types';
 import BikeFormModal, { type BikeFormValues } from './components/BikeFormModal';
 import BikeJobs from './components/BikeJobs';
 import AddCustomTaskModal, { type NewTaskValues } from './components/AddCustomTaskModal';
@@ -90,7 +90,8 @@ type OpenDialog =
   | { type: 'storage'; bikeId: string; mode: 'store' | 'return' }
   | { type: 'addTask' }
   // From a booking: its tasks, day and shop fill in, and logging it removes the booking. From a repair or upgrade: it's ticked.
-  | { type: 'logService'; task: MaintenanceTask | null; past?: boolean; booking?: ServiceBooking; job?: BikeJob }
+  // From an inspection: its checks are ticked.
+  | { type: 'logService'; task: MaintenanceTask | null; past?: boolean; booking?: ServiceBooking; job?: BikeJob; taskIds?: string[] }
   | { type: 'addJob' }
   | { type: 'editJob'; job: BikeJob }
   | { type: 'schedule'; booking?: ServiceBooking; task?: MaintenanceTask }
@@ -251,6 +252,10 @@ export default function GarageApp() {
   const scheduleQuery = useSupabaseQuery<ModelSchedule | null>(scheduleKey, () => fetchModelSchedule(supabase, activeBike!));
   const unappliedSchedule =
     scheduleQuery.data && !tasksQuery.loading && !scheduleOverlapsTasks(scheduleQuery.data, tasks) ? scheduleQuery.data : null;
+
+  // The bike's owner's manual, for the how-to links on each task.
+  const manualsQuery = useSupabaseQuery<BikeManual[]>(scheduleKey, () => fetchManuals(supabase, activeBike!));
+  const manualUrl = manualsQuery.data?.map((manual) => manual.url).find(isHttpUrl) ?? null;
 
   // The bike's specs (its own over the manual's), shown on the tasks they go with.
   const specsQuery = useSupabaseQuery<ModelSpecs | null>(scheduleKey, () => fetchModelSpecs(supabase, activeBike!));
@@ -686,6 +691,8 @@ export default function GarageApp() {
                 unitSystem={unitSystem}
                 onAddTask={() => setDialog({ type: 'addTask' })}
                 onLogTask={(task) => setDialog({ type: 'logService', task })}
+                onLogTasks={(logTasks, past) => setDialog({ type: 'logService', task: null, past, taskIds: logTasks.map((task) => task.id) })}
+                manualUrl={manualUrl}
                 onLogPast={() => setDialog({ type: 'logService', task: null, past: true })}
                 onSaveIntervals={handleSaveIntervals}
                 onResetTask={(task) => void handleResetTask(task)}
@@ -847,7 +854,7 @@ export default function GarageApp() {
                 ? lastPastDate
                 : undefined
           }
-          initialTaskIds={dialog.booking?.task_ids}
+          initialTaskIds={dialog.taskIds ?? dialog.booking?.task_ids}
           initialShop={shops.find((shop) => shop.id === dialog.booking?.shop_id)?.name}
           jobs={jobs.open}
           initialJobIds={dialog.job ? [dialog.job.id] : undefined}
@@ -888,6 +895,8 @@ export default function GarageApp() {
             // Specs imported from the manual show on the tasks and in Garage.
             specsQuery.reload();
             garageSpecsQuery.reload();
+            // A manual link saved there shows on the tasks' how-to.
+            manualsQuery.reload();
           }}
         />
       )}

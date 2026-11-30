@@ -166,7 +166,16 @@ export default async function HelpPage() {
           </ul>
           <p>
             Tasks that need attention are shown as cards at the top of Tasks, most due first. Everything else is under{' '}
-            <Ui>All good</Ui>. Tap any task to see its interval and when it was last done.
+            <Ui>All good</Ui>. Tap any task to see its interval, when it was last done, a line on why it matters, and{' '}
+            <Ui>How to do it</Ui>: your bike’s owner’s manual (when we have it), a YouTube search for your exact bike and
+            job, and <Ui>Ask ChatGPT</Ui> or <Ui>Ask Claude</Ui>, which open that app with the question already typed in.
+            Nothing is sent until you tap one.
+          </p>
+          <p>
+            Manufacturer schedules list lots of quick checks (the radiator fan, the brake lines, the screws and nuts).
+            Checks that come due together are one <Ui>Inspection</Ui>: open it to see each check and how to do it, and{' '}
+            <Ui>Log all</Ui> to tick them off at once. Real jobs like the oil, chain, brake pads, tires and valves keep
+            their own cards.
           </p>
           <p>
             <Ui>Each task needs a start point.</Ui> A new bike’s tasks are listed under{' '}

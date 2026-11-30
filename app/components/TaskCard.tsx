@@ -7,9 +7,10 @@ import { categoryLabel, isTaskCategory, TASK_CATEGORIES, taskCategory, type Task
 import type { TaskDueState, TaskStart, TaskStatus } from '@/lib/maintenance';
 import { specsForTasks, type ResolvedSpec } from '@/lib/specs';
 import { dueLabel, intervalLabel } from '@/lib/taskLabels';
-import type { MaintenanceTask, UnitSystem } from '@/lib/types';
+import type { MaintenanceTask, Motorcycle, UnitSystem } from '@/lib/types';
 import { distanceUnitLabel, formatDistance, fromDisplayDistance, toDisplayDistance } from '@/lib/units';
 import ConfirmPopover from './ConfirmPopover';
+import TaskHowTo from './TaskHowTo';
 import TaskSpecs from './TaskSpecs';
 import { ui } from './ui';
 
@@ -24,24 +25,28 @@ type TaskCardProps = {
   onLog: () => void;
   /** Receives the interval in miles; resolves to an error message, or null on success. */
   onSaveIntervals: (intervals: { intervalMileage: number; intervalMonths: number; category: TaskCategory }) => Promise<string | null>;
-  /** Related tasks (same category) that are coming due, worth doing at the same time. */
-  alsoComingUp: MaintenanceTask[];
+  /** Names of related tasks (same category) coming due, worth doing at the same time. */
+  alsoComingUp: string[];
   onReset: () => void;
   onDelete: () => void;
   /** For a task without a start point: count from today, "never done" (from when the bike was new), or since the rider bought it. */
   onSetStart: (start: TaskStart) => void;
-  /** The bike's model year, where "never done" counts from. */
-  bikeYear: number;
+  /** The bike, for the how-to links; its model year is where "never done" counts from. */
+  bike: Pick<Motorcycle, 'year' | 'make' | 'model'>;
+  /** The bike's owner's manual, if there's one on file. */
+  manualUrl: string | null;
   /** When the rider bought the bike ("May 3, 2025 at 8,120 mi"), if they said; null hides "Since I bought it". */
   boughtLabel: string | null;
   /** The bike's specs; the ones that go with this task show when it's opened. */
   specs: ResolvedSpec[];
   onOpenSpecs: () => void;
+  /** False inside an inspection, whose checks share its countdown. */
+  showDue?: boolean;
   /** "Booked Nov 14" when service including this task is booked; null if not. */
   bookedLabel: string | null;
 };
 
-const STATUS_TEXT: Record<TaskStatus, string> = {
+export const STATUS_TEXT: Record<TaskStatus, string> = {
   Overdue: 'text-danger',
   Urgent: 'text-danger',
   Soon: 'text-warn',
@@ -59,6 +64,31 @@ const STATUS_FILL: Record<TaskStatus, string> = {
 
 /** The progress bar is split into segments, like a rev counter. */
 const SEGMENTS = 12;
+
+/** How much of the interval is used up, as a segmented bar; nothing for a task without a countdown. */
+export function DueSegments({ dueState }: { dueState: TaskDueState }) {
+  // Capped at 100% once overdue.
+  const percentUsed = dueState.fractionRemaining === null
+    ? null
+    : Math.round(Math.min(1, Math.max(0, 1 - dueState.fractionRemaining)) * 100);
+  if (percentUsed === null) return null;
+  const litSegments = Math.round((percentUsed / 100) * SEGMENTS);
+  return (
+    <>
+      <span className="mt-3 grid grid-cols-12 gap-[3px]" aria-hidden="true">
+        {Array.from({ length: SEGMENTS }, (_, index) => (
+          <span
+            key={index}
+            className={`h-2 -skew-x-12 rounded-[2px] ${index < litSegments ? STATUS_FILL[dueState.status] : 'bg-track'}`}
+          />
+        ))}
+      </span>
+      <span className="sr-only">
+        {percentUsed}% of the {dueState.trigger === 'time' ? 'time' : 'distance'} interval used
+      </span>
+    </>
+  );
+}
 
 function lastDoneLabel(task: MaintenanceTask, neverLogged: boolean, unitSystem: UnitSystem): string {
   if (task.last_performed_mileage === null) return 'Not set yet';
@@ -83,11 +113,13 @@ export default function TaskCard({
   onReset,
   onDelete,
   onSetStart,
-  bikeYear,
+  bike,
+  manualUrl,
   boughtLabel,
   specs,
   onOpenSpecs,
   bookedLabel,
+  showDue = true,
 }: TaskCardProps) {
   const noStart = dueState.status === 'NoStart';
   const [open, setOpen] = useState(false);
@@ -102,11 +134,6 @@ export default function TaskCard({
   const meta = [categoryLabel(category), task.is_diy ? 'DIY' : 'Shop', neverLogged && !noStart ? 'not logged yet' : null]
     .filter(Boolean)
     .join(' · ');
-  // How much of the interval has been used up, capped at 100% once overdue.
-  const percentUsed = dueState.fractionRemaining === null
-    ? null
-    : Math.round(Math.min(1, Math.max(0, 1 - dueState.fractionRemaining)) * 100);
-  const litSegments = percentUsed === null ? 0 : Math.round((percentUsed / 100) * SEGMENTS);
 
   const startEditing = () => {
     setError(null);
@@ -225,11 +252,12 @@ export default function TaskCard({
             )}
           </dl>
           <TaskSpecs groups={specsForTasks([task.task_name], specs)} unitSystem={unitSystem} onOpenSpecs={onOpenSpecs} />
+          <TaskHowTo bike={bike} taskName={task.task_name} manualUrl={manualUrl} />
           {noStart && (
             <p className="text-sm text-muted">
               When was this last done? Log it if you know.{' '}
               {boughtLabel ? <>Not sure? Count from when you bought the bike ({boughtLabel}), or from today.</> : <>Not sure? Start counting today.</>}{' '}
-              Never been done? It counts from when the bike was new (0 {unitLabel}, January {bikeYear}).
+              Never been done? It counts from when the bike was new (0 {unitLabel}, January {bike.year}).
             </p>
           )}
           <div className="flex gap-2">
@@ -304,9 +332,11 @@ export default function TaskCard({
                 <span className="font-semibold">{task.task_name}</span>
                 {bookedLabel && <span className="ml-2 text-xs font-bold text-info">{bookedLabel}</span>}
               </span>
-              <span className="shrink-0 text-sm font-semibold text-muted tabular-nums">
-                {due.value} {due.caption}
-              </span>
+              {showDue && (
+                <span className="shrink-0 text-sm font-semibold text-muted tabular-nums">
+                  {due.value} {due.caption}
+                </span>
+              )}
             </>
           )}
         </button>
@@ -339,27 +369,13 @@ export default function TaskCard({
             <span className="mt-1 text-xs font-bold">{due.caption}</span>
           </span>
         </span>
-        {percentUsed !== null && (
-          <>
-            <span className="mt-3 grid grid-cols-12 gap-[3px]" aria-hidden="true">
-              {Array.from({ length: SEGMENTS }, (_, index) => (
-                <span
-                  key={index}
-                  className={`h-2 -skew-x-12 rounded-[2px] ${index < litSegments ? STATUS_FILL[dueState.status] : 'bg-track'}`}
-                />
-              ))}
-            </span>
-            <span className="sr-only">
-              {percentUsed}% of the {dueState.trigger === 'time' ? 'time' : 'distance'} interval used
-            </span>
-          </>
-        )}
+        <DueSegments dueState={dueState} />
       </button>
       {alsoComingUp.length > 0 && (
         <p className="flex items-start gap-1.5 px-4 pb-3 text-sm text-muted">
           <Layers size={14} className="mt-0.5 shrink-0 text-warn" aria-hidden="true" />
           <span>
-            Do it with: <span className="font-semibold text-fg">{alsoComingUp.map((other) => other.task_name).join(', ')}</span>
+            Do it with: <span className="font-semibold text-fg">{alsoComingUp.join(', ')}</span>
           </span>
         </p>
       )}

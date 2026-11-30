@@ -5,10 +5,12 @@ import { formatDisplayDate, parseIsoDate } from '@/lib/dates';
 import { groupTasksByUrgency, purchaseBaseline, type TaskDueState, type TaskStart } from '@/lib/maintenance';
 import type { ResolvedSpec } from '@/lib/specs';
 import { batchCandidates, type TaskCategory } from '@/lib/taskCategories';
+import { doItWithNames, groupInspections, type TaskItem } from '@/lib/taskGroups';
 import type { MaintenanceTask, Motorcycle, UnitSystem } from '@/lib/types';
 import { distanceUnitLabel, formatDistance } from '@/lib/units';
 import { useStoredToggle } from '../hooks/useStoredToggle';
 import ConfirmPopover from './ConfirmPopover';
+import InspectionGroup from './InspectionGroup';
 import TaskCard from './TaskCard';
 import { ui } from './ui';
 
@@ -21,6 +23,10 @@ type MaintenanceChecklistProps = {
   unitSystem: UnitSystem;
   onAddTask: () => void;
   onLogTask: (task: MaintenanceTask) => void;
+  /** Log several tasks at once (an inspection's checks); `past` for ones without a start point. */
+  onLogTasks: (tasks: MaintenanceTask[], past: boolean) => void;
+  /** The bike's owner's manual, for the how-to links; null if there's none on file. */
+  manualUrl: string | null;
   /** Log a past service for any of the tasks without a start point. */
   onLogPast: () => void;
   onSaveIntervals: (task: MaintenanceTask, intervals: { intervalMileage: number; intervalMonths: number; category: TaskCategory }) => Promise<string | null>;
@@ -42,6 +48,7 @@ const bookedDay = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numer
  * The bike's tasks, most due first. Tasks without a start point come first,
  * asking when they were last done; anything overdue, urgent, or coming up
  * soon is a card; healthy tasks are compact rows in a collapsible "All good" list.
+ * Quick checks that come due together are one Inspection (lib/taskGroups.ts).
  */
 export default function MaintenanceChecklist({
   bike,
@@ -51,6 +58,8 @@ export default function MaintenanceChecklist({
   unitSystem,
   onAddTask,
   onLogTask,
+  onLogTasks,
+  manualUrl,
   onLogPast,
   onSaveIntervals,
   onResetTask,
@@ -72,12 +81,17 @@ export default function MaintenanceChecklist({
     ? `${formatDisplayDate(bought.last_performed_date!)} at ${formatDistance(bought.last_performed_mileage!, unitSystem)}`
     : null;
 
+  const noStartItems = groupInspections(noStart);
+  const attentionItems = groupInspections(needsAttention);
+  const healthyItems = groupInspections(healthy);
+  const allItems = [...attentionItems, ...healthyItems];
+
   const bookedLabel = (taskId: string) => {
     const date = parseIsoDate(bookedOn.get(taskId));
     return date ? `Booked ${bookedDay.format(date)}` : null;
   };
 
-  const renderTask = ({ task, dueState }: { task: MaintenanceTask; dueState: TaskDueState }, variant: 'card' | 'row') => (
+  const renderTask = ({ task, dueState }: { task: MaintenanceTask; dueState: TaskDueState }, variant: 'card' | 'row', inInspection = false) => (
     <TaskCard
       key={task.id}
       task={task}
@@ -87,17 +101,34 @@ export default function MaintenanceChecklist({
       variant={variant}
       onLog={() => onLogTask(task)}
       onSaveIntervals={(intervals) => onSaveIntervals(task, intervals)}
-      alsoComingUp={dueState.status === 'Healthy' ? [] : batchCandidates(task, allEntries)}
+      alsoComingUp={dueState.status === 'Healthy' ? [] : doItWithNames(batchCandidates(task, allEntries), allItems)}
       onReset={() => onResetTask(task)}
       onDelete={() => onDeleteTask(task)}
       onSetStart={(start) => onSetStart([task], start)}
-      bikeYear={bike.year}
+      bike={bike}
+      manualUrl={manualUrl}
       boughtLabel={boughtLabel}
       specs={specs}
       onOpenSpecs={onOpenSpecs}
       bookedLabel={bookedLabel(task.id)}
+      showDue={!inInspection}
     />
   );
+
+  const renderItem = (item: TaskItem<MaintenanceTask>, variant: 'card' | 'row') =>
+    item.kind === 'task' ? (
+      renderTask(item.entry, variant)
+    ) : (
+      <InspectionGroup
+        key={item.key}
+        entries={item.entries}
+        dueState={item.dueState}
+        unitSystem={unitSystem}
+        variant={variant}
+        renderCheck={(entry) => renderTask(entry, 'row', true)}
+        onLogAll={() => onLogTasks(item.entries.map(({ task }) => task), item.dueState.status === 'NoStart')}
+      />
+    );
 
   return (
     <section>
@@ -180,14 +211,14 @@ export default function MaintenanceChecklist({
                   </ConfirmPopover>
                 </div>
               </div>
-              <ul className="divide-y divide-line border-t border-line">{noStart.map((entry) => renderTask(entry, 'row'))}</ul>
+              <ul className="divide-y divide-line border-t border-line">{noStartItems.map((item) => renderItem(item, 'row'))}</ul>
             </div>
           )}
 
           {needsAttention.length > 0 ? (
             // Two across on desktop; an opened card grows without stretching its neighbor.
             <div className="grid grid-cols-1 items-start gap-2.5 lg:grid-cols-2 lg:gap-3">
-              {needsAttention.map((entry) => renderTask(entry, 'card'))}
+              {attentionItems.map((item) => renderItem(item, 'card'))}
             </div>
           ) : count === 0 && (
             <div className={`${ui.card} flex items-center gap-3 px-4 py-4 text-sm`}>
@@ -209,10 +240,10 @@ export default function MaintenanceChecklist({
               >
                 <ChevronDown size={16} className={`transition-transform ${healthyCollapsed ? '-rotate-90' : ''}`} aria-hidden="true" />
                 <span className={ui.sectionTitle}>All good</span>
-                <span className="rounded-md bg-raised px-2 py-0.5 text-xs font-extrabold text-muted">{healthy.length}</span>
+                <span className="rounded-md bg-raised px-2 py-0.5 text-xs font-extrabold text-muted">{healthyItems.length}</span>
               </button>
               <ul id="healthy-tasks" hidden={healthyCollapsed} className={`mt-1 divide-y divide-line ${ui.card}`}>
-                {healthy.map((entry) => renderTask(entry, 'row'))}
+                {healthyItems.map((item) => renderItem(item, 'row'))}
               </ul>
             </div>
           )}
