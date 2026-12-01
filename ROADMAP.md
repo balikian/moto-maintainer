@@ -122,6 +122,28 @@ do it; Claude = code or setup Claude can do.
    is a founding rider (`20261123120000_founding_riders_launch.sql`);
    invite links aren't needed for a few weeks, so riders who sign up
    after that are added by email on the admin page.
+   ✅ **Wave 1 went out** (owner, confirmed 2026-12-01). ⏳ Before wave 2:
+   item 9 (ask for feedback), so there's time to act on what comes back;
+   and grouping checks in Log service, reminder emails and push (Simpler
+   task lists, below), so a new rider's first reminder doesn't list dozens
+   of checks.
+9. ⏳ **Ask riders for feedback and store reviews** (owner, 2026-12-01;
+   before wave 2). Today riders only find More → Help and feedback, which
+   emails support@swingarm.app. The idea: a note that asks for feedback
+   at the support address and, in the phone apps, a review in the App
+   Store or Google Play. **Open:** when and where to show it. Ideas:
+   - When: after a rider's first few logged services, or a week or two
+     after signing up, so they've used it first; once, dismissible, with
+     a "remind me later".
+   - Where: a card at the top of Tasks (like Getting started), a line on
+     More, or a one-time email to current riders (wave 1).
+   - Store reviews: both stores have their own in-app rating sheet
+     (Apple's `requestReview`, Google Play's In-App Review API), which
+     rates without leaving the app. The stores decide whether it actually
+     shows (Apple: at most 3 times a year), and their rules forbid
+     rewards for reviews and asking only happy riders, so the note asks
+     everyone the same way. Each needs a small native plugin, like the
+     print one.
 
 **Decided (owner, 2026-10-27): announce after the phone apps and Sign in
 with Apple**, not before as first planned, so riders who hear about it can
@@ -1393,6 +1415,15 @@ Ideas from the owner (2026-10-13), with first thoughts. Nothing decided yet.
   ("Ask Claude" on a second line); now they stay on one line and shorten
   on narrow cards ("Ask" goes first, then the icons, using container
   queries). Still to do: the manual page number for each task; in-app chat.
+- **A badge riders post to socials** (owner, 2026-12-01; brainstorm
+  later). Something that gets riders posting about SwingArm, e.g. a badge
+  added to a photo of their bike. Nothing decided. Starting points: a
+  sticker-style overlay on a photo the rider picks (logo plus a line like
+  "Maintained with SwingArm", or a milestone: "10,000 miles logged",
+  "Founding rider"), made in the browser so the photo never leaves the
+  phone, then the share sheet or a download; earned moments (a year of
+  service logged, every task on time) as the nudge to share. Ties in with
+  the founding rider sprocket and share links.
 - **Affiliate links for supplies** (oil, filters, chain lube, brake fluid):
   e.g. Amazon Associates, RevZilla / Cycle Gear, OEM parts sites. Show them
   on the task card and when logging service. Needs an affiliate disclosure.
