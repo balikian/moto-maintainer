@@ -398,7 +398,8 @@ released 2026-10-23, migration on production first; from
   help), hidden for good on that browser by Got it or X.
 - Help explains when Soon and Urgent start, with an example (Feedback #6).
 - 🔨 **Simpler task lists** (owner, 2026-11-30: "my Norden 901 has 39
-  tasks … it feels overwhelming"; built, PR open, not yet on test). Quick
+  tasks … it feels overwhelming"; built 2026-11-30, on test 2026-12-01,
+  owner checked). Quick
   checks ("Check radiator fan function") that share an interval and a start
   point fold into one **Inspection** card or row (`lib/taskGroups.ts`,
   `InspectionGroup.tsx`), with the checks inside and **Log all N checks**
@@ -1381,14 +1382,17 @@ Ideas from the owner (2026-10-13), with first thoughts. Nothing decided yet.
     feature with a monthly limit.
   Suggested: manual page, YouTube search and "Ask your AI" first; in-app chat
   later, for Pro.
-  🔨 **Built 2026-11-30 (PR, not yet on test):** every task's details have
+  🔨 **Built 2026-11-30, on test 2026-12-01 (owner checked):** every task's details have
   **How to do it**: Manual (the bike's manual link, when there is one),
   YouTube (a search for year, make, model and the task's name) and Ask
   ChatGPT / Ask Claude (`chatgpt.com/?q=`, `claude.ai/new?q=`, a question
   naming the bike, the job and the manual link, asking for steps, tools,
   torque specs with their source, and whether to leave it to a shop).
-  `lib/taskHelp.ts`, `TaskHowTo.tsx`. Still to do: check both prefill links
-  in the phone apps; the manual page number for each task; in-app chat.
+  `lib/taskHelp.ts`, `TaskHowTo.tsx`. On the Pixel the Ask links open the
+  ChatGPT and Claude apps (owner, 2026-12-01). The links wrapped there
+  ("Ask Claude" on a second line); now they stay on one line and shorten
+  on narrow cards ("Ask" goes first, then the icons, using container
+  queries). Still to do: the manual page number for each task; in-app chat.
 - **Affiliate links for supplies** (oil, filters, chain lube, brake fluid):
   e.g. Amazon Associates, RevZilla / Cycle Gear, OEM parts sites. Show them
   on the task card and when logging service. Needs an affiliate disclosure.
