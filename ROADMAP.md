@@ -397,9 +397,9 @@ released 2026-10-23, migration on production first; from
 - **Getting started** card at the top of Tasks (three steps, a link to
   help), hidden for good on that browser by Got it or X.
 - Help explains when Soon and Urgent start, with an example (Feedback #6).
-- 🔨 **Simpler task lists** (owner, 2026-11-30: "my Norden 901 has 39
-  tasks … it feels overwhelming"; built 2026-11-30, on test 2026-12-01,
-  owner checked). Quick
+- ✅ **Simpler task lists** (owner, 2026-11-30: "my Norden 901 has 39
+  tasks … it feels overwhelming"; built 2026-11-30, owner checked on
+  test, released 2026-12-01). Quick
   checks ("Check radiator fan function") that share an interval and a start
   point fold into one **Inspection** card or row (`lib/taskGroups.ts`,
   `InspectionGroup.tsx`), with the checks inside and **Log all N checks**
@@ -1382,7 +1382,7 @@ Ideas from the owner (2026-10-13), with first thoughts. Nothing decided yet.
     feature with a monthly limit.
   Suggested: manual page, YouTube search and "Ask your AI" first; in-app chat
   later, for Pro.
-  🔨 **Built 2026-11-30, on test 2026-12-01 (owner checked):** every task's details have
+  ✅ **Built 2026-11-30, released 2026-12-01 (owner checked on test):** every task's details have
   **How to do it**: Manual (the bike's manual link, when there is one),
   YouTube (a search for year, make, model and the task's name) and Ask
   ChatGPT / Ask Claude (`chatgpt.com/?q=`, `claude.ai/new?q=`, a question
