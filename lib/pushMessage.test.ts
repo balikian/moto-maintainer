@@ -51,6 +51,15 @@ describe('dailyPush', () => {
     assert.equal(message.url, '/?view=garage');
   });
 
+  it('folds checks that come due together into one line, so the jobs fit', () => {
+    const checks = ['Check radiator fan function', 'Check coolant level', 'Inspect fuel hoses', 'Check horn', 'Check lights'].map(
+      (name, index) => due(norden, task(`c${index}`, name, 2500))
+    );
+    const message = dailyPush({ tasks: [...checks, due(norden, task('oil', 'Replace engine oil', 2600))], odometer: [] }, 'imperial');
+    assert.equal(message.title, '2 maintenance tasks need attention');
+    assert.deepEqual(message.body.split('\n'), ['Inspection (5 checks), 500 mi overdue', 'Replace engine oil, 400 mi overdue']);
+  });
+
   it('names the bike when there are several', () => {
     const message = dailyPush(
       { tasks: [due(norden, task('t', 'Chain', 2500)), due(svartpilen, task('u', 'Coolant', 2500))], odometer: [] },

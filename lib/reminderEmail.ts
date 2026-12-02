@@ -3,6 +3,7 @@ import {
   allReminders,
   bikePath,
   dailyReminderPath,
+  reminderLines,
   type DailyReminders,
   type MonthlySummary,
   type OdometerReminder,
@@ -11,6 +12,7 @@ import {
   type TaskReminder,
 } from './reminders';
 import { batteryCheckAdvice, storageDuration } from './storage';
+import { checksPreview, groupInspections, inspectionName } from './taskGroups';
 import { dueLabel } from './taskLabels';
 import type { UnitSystem } from './types';
 import { formatDistance } from './units';
@@ -61,13 +63,15 @@ export function dueText(reminder: Pick<TaskReminder, 'dueState'>, units: UnitSys
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 export function dailySubject({ tasks, odometer, storage = [] }: DailyReminders): string {
-  if (tasks.length === 1) {
-    const [only] = tasks;
-    return `${only.kind === 'overdue' ? 'Overdue' : 'Coming up'}: ${only.task.task_name} on your ${only.bike.model}`;
+  // Counted as the email lists them: checks that come due together are one inspection.
+  const lines = reminderLines(tasks);
+  if (lines.length === 1) {
+    const [only] = lines;
+    return `${only.kind === 'overdue' ? 'Overdue' : 'Coming up'}: ${only.name} on your ${only.bike.model}`;
   }
-  if (tasks.length > 1) {
-    const overdue = tasks.filter((entry) => entry.kind === 'overdue').length;
-    return overdue > 0 ? `${plural(tasks.length, 'maintenance task')} need attention` : `${plural(tasks.length, 'maintenance task')} coming up`;
+  if (lines.length > 1) {
+    const overdue = lines.some((line) => line.kind === 'overdue');
+    return overdue ? `${plural(lines.length, 'maintenance task')} need attention` : `${plural(lines.length, 'maintenance task')} coming up`;
   }
   if (storage.length > 0) {
     return storage.length === 1 ? `Battery check: your ${storage[0].bike.model} in storage` : 'Battery check for your stored bikes';
@@ -113,11 +117,14 @@ const heading = (text: string) =>
 const bikeLabel = (bike: ReminderBike) =>
   `<tr><td style="font-size:12px;font-weight:700;color:${COLORS.muted};padding:2px 0 6px;">${escapeHtml(bikeTitle(bike))}</td></tr>`;
 
-function itemRow(name: string, detail: string, detailColor: string): string {
+function itemRow(name: string, detail: string, detailColor: string, note = ''): string {
+  const noteHtml = note
+    ? `\n<div style="font-size:12px;line-height:1.4;color:${COLORS.muted};padding-top:2px;">${escapeHtml(note)}</div>`
+    : '';
   return `<tr><td style="padding:0 0 6px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid ${COLORS.line};border-radius:8px;"><tr>
 <td style="padding:8px 10px;">
 <div style="font-size:14px;font-weight:700;line-height:1.3;">${escapeHtml(name)}</div>
-<div style="font-size:12px;font-weight:800;line-height:1.3;color:${detailColor};padding-top:2px;">${escapeHtml(detail)}</div>
+<div style="font-size:12px;font-weight:800;line-height:1.3;color:${detailColor};padding-top:2px;">${escapeHtml(detail)}</div>${noteHtml}
 </td>
 </tr></table></td></tr>`;
 }
@@ -158,17 +165,20 @@ export function dailyReminderEmail(reminders: DailyReminders, units: UnitSystem,
     const overdue = reminders.tasks.some((entry) => entry.kind === 'overdue');
     rows.push(heading(overdue ? 'Maintenance that needs attention' : 'Maintenance coming up'));
     text.push(overdue ? 'MAINTENANCE THAT NEEDS ATTENTION' : 'MAINTENANCE COMING UP');
-    const shown = reminders.tasks.slice(0, MAX_TASKS_SHOWN);
+    const lines = reminderLines(reminders.tasks);
+    const shown = lines.slice(0, MAX_TASKS_SHOWN);
     for (const group of byBike(shown)) {
       rows.push(bikeLabel(group.bike));
       text.push('', bikeTitle(group.bike));
-      for (const entry of group.items) {
-        const detail = dueText(entry, units);
-        rows.push(itemRow(entry.task.task_name, detail, entry.kind === 'overdue' ? COLORS.danger : COLORS.warn));
-        text.push(`- ${entry.task.task_name}: ${detail}`);
+      for (const line of group.items) {
+        const detail = dueText(line, units);
+        const checks = line.checks.length > 0 ? checksPreview(line.checks) : '';
+        rows.push(itemRow(line.name, detail, line.kind === 'overdue' ? COLORS.danger : COLORS.warn, checks));
+        text.push(`- ${line.name}: ${detail}`);
+        if (checks) text.push(`  ${checks}`);
       }
     }
-    const hidden = reminders.tasks.length - shown.length;
+    const hidden = lines.length - shown.length;
     if (hidden > 0) {
       const more = `And ${hidden} more. Open SwingArm to see them all.`;
       rows.push(paragraph(escapeHtml(more), 'padding-bottom:8px;font-weight:700;'));
@@ -322,13 +332,19 @@ export function monthlySummaryEmail(summary: MonthlySummary, units: UnitSystem, 
       text.push('Nothing due soon.');
       continue;
     }
-    for (const { task, dueState } of needsAttention.slice(0, 5)) {
+    // Checks that come due together are one inspection, as on the Tasks screen.
+    const items = groupInspections(needsAttention);
+    for (const item of items.slice(0, 5)) {
+      const name = item.kind === 'task' ? item.entry.task.task_name : inspectionName(item.entries.length);
+      const dueState = item.kind === 'task' ? item.entry.dueState : item.dueState;
+      const checks = item.kind === 'task' ? '' : checksPreview(item.entries.map(({ task }) => task.task_name));
       const detail = dueText({ dueState }, units);
-      rows.push(itemRow(task.task_name, detail, dueState.status === 'Overdue' ? COLORS.danger : COLORS.warn));
-      text.push(`- ${task.task_name}: ${detail}`);
+      rows.push(itemRow(name, detail, dueState.status === 'Overdue' ? COLORS.danger : COLORS.warn, checks));
+      text.push(`- ${name}: ${detail}`);
+      if (checks) text.push(`  ${checks}`);
     }
-    if (needsAttention.length > 5) {
-      const more = `And ${needsAttention.length - 5} more.`;
+    if (items.length > 5) {
+      const more = `And ${items.length - 5} more.`;
       rows.push(paragraph(more, `color:${COLORS.muted};`));
       text.push(more);
     }

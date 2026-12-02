@@ -29,10 +29,13 @@ export function isInspection(taskName: string): boolean {
 
 type Entry<T> = { task: T; dueState: TaskDueState };
 
+/** One entry on its own, or several checks shown and logged as one inspection. */
+export type EntryItem<E> =
+  | { kind: 'task'; entry: E }
+  | { kind: 'inspection'; key: string; entries: E[]; dueState: TaskDueState };
+
 /** One task on its own, or several checks shown and logged as one inspection. */
-export type TaskItem<T> =
-  | { kind: 'task'; entry: Entry<T> }
-  | { kind: 'inspection'; key: string; entries: Entry<T>[]; dueState: TaskDueState };
+export type TaskItem<T> = EntryItem<Entry<T>>;
 
 type GroupableTask = Pick<
   MaintenanceTask,
@@ -43,24 +46,36 @@ type GroupableTask = Pick<
 const groupKey = (task: GroupableTask) =>
   [task.interval_mileage, task.interval_months, task.last_performed_mileage ?? '', task.last_performed_date ?? ''].join('|');
 
+/** What an inspection is called in lists, reminders and "Do it with". */
+export const inspectionName = (checks: number) => `Inspection (${checks} checks)`;
+
+/** "Check A, Check B, Check C, and 9 more": a few of an inspection's checks by name. */
+export function checksPreview(names: string[], shown = 3): string {
+  return names.slice(0, shown).join(', ') + (names.length > shown ? `, and ${names.length - shown} more` : '');
+}
+
 /**
  * Folds checks that come due together (same intervals and start point) into
  * one inspection item, where there are at least two of them. The order of
  * `entries` is kept: an inspection takes the place of its first (most due)
- * check, and its due state is that check's.
+ * check, and its due state is that check's. `scope` keeps groups apart, e.g.
+ * one bike's checks from another's in a reminder about several bikes.
  */
-export function groupInspections<T extends GroupableTask>(entries: Entry<T>[]): TaskItem<T>[] {
-  const groups = new Map<string, Entry<T>[]>();
+export function groupInspections<E extends Entry<GroupableTask>>(
+  entries: E[],
+  scope: (entry: E) => string = () => ''
+): EntryItem<E>[] {
+  const keyOf = (entry: E) => (isInspection(entry.task.task_name) ? `${scope(entry)}|${groupKey(entry.task)}` : null);
+  const groups = new Map<string, E[]>();
   for (const entry of entries) {
-    if (!isInspection(entry.task.task_name)) continue;
-    const key = groupKey(entry.task);
-    groups.set(key, [...(groups.get(key) ?? []), entry]);
+    const key = keyOf(entry);
+    if (key !== null) groups.set(key, [...(groups.get(key) ?? []), entry]);
   }
 
-  const items: TaskItem<T>[] = [];
+  const items: EntryItem<E>[] = [];
   const placed = new Set<string>();
   for (const entry of entries) {
-    const key = isInspection(entry.task.task_name) ? groupKey(entry.task) : null;
+    const key = keyOf(entry);
     const group = key === null ? undefined : groups.get(key);
     if (key === null || !group || group.length < 2) {
       items.push({ kind: 'task', entry });
@@ -80,7 +95,7 @@ export function doItWithNames<T extends { id: string; task_name: string }>(tasks
   const inspectionOf = new Map<string, string>();
   for (const item of items) {
     if (item.kind === 'inspection') {
-      for (const { task } of item.entries) inspectionOf.set(task.id, `Inspection (${item.entries.length} checks)`);
+      for (const { task } of item.entries) inspectionOf.set(task.id, inspectionName(item.entries.length));
     }
   }
   return [...new Set(tasks.map((task) => inspectionOf.get(task.id) ?? task.task_name))];

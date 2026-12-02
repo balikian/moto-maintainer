@@ -110,6 +110,53 @@ describe('dailyReminderEmail', () => {
   });
 });
 
+describe('quick checks in reminders', () => {
+  // A Norden-style schedule: several checks on the same interval, plus a real job.
+  const checks = [
+    task('c1', 'Check radiator fan function', 2500),
+    task('c2', 'Check coolant level', 2500),
+    task('c3', 'Check tightness of safety-relevant screws and nuts', 2500),
+    task('c4', 'Inspect fuel hoses', 2500),
+  ];
+  const oil = task('oil', 'Replace engine oil and filter', 2600);
+
+  it('lists checks that come due together as one inspection, naming a few', () => {
+    const plan = planDailyReminders(rider([bike('a', 'Norden 901', [...checks, oil])]), today)!;
+    assert.equal(plan.tasks.length, 5, 'each check is still its own reminder');
+    const email = dailyReminderEmail(plan, 'imperial', links);
+    assert.equal(email.subject, '2 maintenance tasks need attention');
+    assert.match(email.text, /^- Inspection \(4 checks\): 500 mi overdue$/m);
+    assert.match(email.text, /^ {2}Check radiator fan function, Check coolant level, Check tightness of safety-relevant screws and nuts, and 1 more$/m);
+    assert.match(email.text, /^- Replace engine oil and filter: 400 mi overdue$/m);
+    assert.match(email.html, /Inspection \(4 checks\)/);
+    assert.equal(email.text.match(/^- /gm)?.length, 2);
+  });
+
+  it('names the inspection in the subject when it’s all there is', () => {
+    const plan = planDailyReminders(rider([bike('a', 'Norden 901', checks)]), today)!;
+    assert.equal(dailySubject(plan), 'Overdue: Inspection (4 checks) on your Norden 901');
+  });
+
+  it('keeps each bike’s checks apart', () => {
+    const other = checks.map((check) => ({ ...check, id: `b-${check.id}` }));
+    const plan = planDailyReminders(rider([bike('a', 'Norden 901', checks), bike('b', 'Svartpilen', other)]), today)!;
+    const email = dailyReminderEmail(plan, 'imperial', links);
+    assert.equal(email.subject, '2 maintenance tasks need attention');
+    assert.equal(email.text.match(/^- Inspection \(4 checks\)/gm)?.length, 2);
+  });
+
+  it('groups them in the monthly summary too', () => {
+    const summary = planMonthlySummary(
+      rider([bike('a', 'Norden 901', [...checks, oil], { spent: { services: 0, total: 0 } })]),
+      new Date(2026, 10, 1)
+    )!;
+    const email = monthlySummaryEmail(summary, 'imperial', links);
+    assert.match(email.text, /^- Inspection \(4 checks\): /m);
+    assert.match(email.text, /^- Replace engine oil and filter: /m);
+    assert.doesNotMatch(email.text, /^- Check coolant level/m);
+  });
+});
+
 describe('monthlySummaryEmail', () => {
   it('reports the month’s spending and what’s due', () => {
     const november = new Date(2026, 10, 1);

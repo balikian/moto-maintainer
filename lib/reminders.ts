@@ -1,6 +1,7 @@
 import { daysBetween, parseIsoDate, toIsoDate } from './dates';
 import { getTaskDueState, groupTasksByUrgency, type TaskDueState } from './maintenance';
 import { cleanBatteryType, storageCheckInPeriod, type BatteryType } from './storage';
+import { groupInspections, inspectionName } from './taskGroups';
 import type { MaintenanceTask, UnitSystem } from './types';
 
 // What the daily reminder job sends each rider. Pure: the job (lib/reminderJob.ts)
@@ -87,6 +88,39 @@ export type DailyReminders = { tasks: TaskReminder[]; odometer: OdometerReminder
 
 /** Every reminder in a day's email or push. */
 export const allReminders = ({ tasks, odometer, storage = [] }: DailyReminders) => [...tasks, ...odometer, ...storage];
+
+/** A line in a reminder: one task, or a bike's checks that come due together as one inspection. */
+export type ReminderLine = {
+  bike: ReminderBike;
+  kind: TaskReminder['kind'];
+  dueState: TaskDueState;
+  /** The task's name, or "Inspection (12 checks)". */
+  name: string;
+  /** An inspection's checks by name; empty for a single task. */
+  checks: string[];
+};
+
+/**
+ * The day's task reminders as lines, with each bike's checks that come due together
+ * folded into one inspection (lib/taskGroups.ts), as on the Tasks screen. Display
+ * only: each check still has its own key, so it's sent once as before.
+ */
+export function reminderLines(tasks: TaskReminder[]): ReminderLine[] {
+  return groupInspections(tasks, (entry) => entry.bike.id).map((item) => {
+    if (item.kind === 'task') {
+      const { bike, kind, dueState, task } = item.entry;
+      return { bike, kind, dueState, name: task.task_name, checks: [] };
+    }
+    const [first] = item.entries;
+    return {
+      bike: first.bike,
+      kind: first.kind,
+      dueState: item.dueState,
+      name: inspectionName(item.entries.length),
+      checks: item.entries.map((entry) => entry.task.task_name),
+    };
+  });
+}
 
 export type MonthlySummaryBike = {
   bike: ReminderBike;

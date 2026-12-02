@@ -1,5 +1,5 @@
 import { dailySubject, dueText } from './reminderEmail';
-import { allReminders, dailyReminderPath, type DailyReminders } from './reminders';
+import { allReminders, dailyReminderPath, reminderLines, type DailyReminders } from './reminders';
 import { storageDuration } from './storage';
 import type { UnitSystem } from './types';
 import { formatDistance } from './units';
@@ -27,9 +27,10 @@ export function dailyPush(reminders: DailyReminders, units: UnitSystem, today = 
   const { tasks, odometer, storage = [] } = reminders;
   const severalBikes = new Set(allReminders(reminders).map((entry) => entry.bike.id)).size > 1;
   const lines = [
-    ...tasks.map((entry) => {
-      const name = severalBikes ? `${entry.bike.model}: ${entry.task.task_name}` : entry.task.task_name;
-      return `${name}, ${dueText(entry, units).toLowerCase()}`;
+    // Checks that come due together are one line ("Inspection (12 checks)"), so the jobs fit too.
+    ...reminderLines(tasks).map((line) => {
+      const name = severalBikes ? `${line.bike.model}: ${line.name}` : line.name;
+      return `${name}, ${dueText(line, units).toLowerCase()}`;
     }),
     ...odometer.map(({ bike, daysSince }) =>
       bike.current_mileage === null

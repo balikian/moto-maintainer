@@ -175,7 +175,8 @@ export default async function HelpPage() {
             Manufacturer schedules list lots of quick checks (the radiator fan, the brake lines, the screws and nuts).
             Checks that come due together are one <Ui>Inspection</Ui>: open it to see each check and how to do it, and{' '}
             <Ui>Log all</Ui> to tick them off at once. Real jobs like the oil, chain, brake pads, tires and valves keep
-            their own cards.
+            their own cards. Log service and reminders list the inspection as one line too; in Log service, open it to
+            untick any check you didn’t do.
           </p>
           <p>
             <Ui>Each task needs a start point.</Ui> A new bike’s tasks are listed under{' '}

@@ -1,13 +1,14 @@
 'use client';
 
 import { useState, type SubmitEvent } from 'react';
-import { Check } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 import { todayIsoDate } from '@/lib/dates';
 import { jobKindLabel } from '@/lib/jobs';
 import { groupTasksByUrgency, hasStartPoint, type TaskDueState } from '@/lib/maintenance';
 import { SHOP_MAX_LENGTH } from '@/lib/serviceVisits';
 import { specsForTasks, type ResolvedSpec } from '@/lib/specs';
 import { batchCandidates } from '@/lib/taskCategories';
+import { checksPreview, groupInspections, inspectionName, type EntryItem } from '@/lib/taskGroups';
 import { dueLabel } from '@/lib/taskLabels';
 import type { BikeJob, MaintenanceTask, UnitSystem } from '@/lib/types';
 import { distanceUnitLabel, fromDisplayDistance, toDisplayDistance } from '@/lib/units';
@@ -58,6 +59,7 @@ type LogServiceModalProps = {
 };
 
 type ChecklistEntry = { task: MaintenanceTask; dueState: TaskDueState; hint: string | null };
+type ChecklistItem = EntryItem<ChecklistEntry>;
 
 const currencyFormatter = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 
@@ -129,9 +131,30 @@ export default function LogServiceModal({
     .filter(isFeatured)
     .sort((a, b) => Number(b.task.id === task?.id) - Number(a.task.id === task?.id) || Number(b.hint !== null) - Number(a.hint !== null));
   const others = entries.filter((entry) => !isFeatured(entry));
-  const everythingShown = showAll || featured.length === 0;
-  const visible = everythingShown ? [...featured, ...others] : [...featured, ...others.filter((entry) => selectedIds.includes(entry.task.id))];
-  const hiddenCount = entries.length - visible.length;
+  // Checks that come due together are one Inspection row (lib/taskGroups.ts), as on Tasks. An
+  // inspection is featured, or ticked, when any of its checks is, so it's never split up.
+  const items = groupInspections([...featured, ...others]);
+  const itemEntries = (item: ChecklistItem) => (item.kind === 'task' ? [item.entry] : item.entries);
+  const featuredItems = items.filter((item) => itemEntries(item).some(isFeatured));
+  const otherItems = items.filter((item) => !itemEntries(item).some(isFeatured));
+  const everythingShown = showAll || featuredItems.length === 0;
+  const visible = everythingShown
+    ? [...featuredItems, ...otherItems]
+    : [...featuredItems, ...otherItems.filter((item) => itemEntries(item).some((entry) => selectedIds.includes(entry.task.id)))];
+  const hiddenCount = items.length - visible.length;
+  // Inspections open to show their checks; one starts open when only some of its checks are ticked
+  // (e.g. logging one check from its card), so the rider sees which.
+  const [openKeys, setOpenKeys] = useState<string[]>(() =>
+    items
+      .filter((item) => item.kind === 'inspection')
+      .filter((item) => {
+        const ticked = item.entries.filter((entry) => selectedIds.includes(entry.task.id)).length;
+        return ticked > 0 && ticked < item.entries.length;
+      })
+      .map((item) => item.key)
+  );
+  const toggleOpen = (key: string) =>
+    setOpenKeys((previous) => (previous.includes(key) ? previous.filter((open) => open !== key) : [...previous, key]));
 
   // Not for a past service: the work is already done.
   const tickedNames = tasks.filter((candidate) => selectedIds.includes(candidate.id)).map((candidate) => candidate.task_name);
@@ -150,6 +173,13 @@ export default function LogServiceModal({
 
   const toggleTask = (taskId: string) =>
     setSelectedIds((previous) => (previous.includes(taskId) ? previous.filter((id) => id !== taskId) : [...previous, taskId]));
+  /** Ticks every check in an inspection, or unticks them all when they're all ticked. */
+  const toggleTasks = (taskIds: string[]) =>
+    setSelectedIds((previous) =>
+      taskIds.every((id) => previous.includes(id))
+        ? previous.filter((id) => !taskIds.includes(id))
+        : [...previous, ...taskIds.filter((id) => !previous.includes(id))]
+    );
   const toggleJob = (jobId: string) =>
     setSelectedJobIds((previous) => (previous.includes(jobId) ? previous.filter((id) => id !== jobId) : [...previous, jobId]));
 
@@ -184,7 +214,7 @@ export default function LogServiceModal({
     setSaving(true);
     setError(null);
     // Saved in the order shown, so the cost goes with the first task.
-    const shownOrder = [...featured, ...others].map((entry) => entry.task.id);
+    const shownOrder = [...featuredItems, ...otherItems].flatMap(itemEntries).map((entry) => entry.task.id);
     const submitError = await onSubmit({
       taskIds: shownOrder.filter((id) => selectedIds.includes(id)),
       jobIds: jobs.map((job) => job.id).filter((id) => selectedJobIds.includes(id)),
@@ -197,6 +227,15 @@ export default function LogServiceModal({
     });
     setSaving(false);
     if (submitError) setError(submitError);
+  };
+
+  const dueBadge = (dueState: TaskDueState, of: MaintenanceTask) => {
+    const due = dueLabel(dueState, unitSystem, of.interval_mileage);
+    return (
+      <span className={`shrink-0 text-right text-xs font-semibold tabular-nums ${DUE_TONE[dueState.status]}`}>
+        {dueState.status === 'NoStart' ? 'Not started' : `${due.value} ${due.caption}`.trim()}
+      </span>
+    );
   };
 
   const jobRows = (
@@ -241,24 +280,83 @@ export default function LogServiceModal({
           <legend className={ui.label}>What was done</legend>
           <div className="divide-y divide-line rounded-xl border border-line">
             {jobsFirst && jobRows}
-            {visible.map(({ task: candidate, dueState, hint }) => {
-              const due = dueLabel(dueState, unitSystem, candidate.interval_mileage);
+            {visible.map((item) => {
+              if (item.kind === 'task') {
+                const { task: candidate, dueState, hint } = item.entry;
+                return (
+                  <label key={candidate.id} className="flex min-h-12 cursor-pointer items-center gap-3 px-3 py-2">
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.includes(candidate.id)}
+                      onChange={() => toggleTask(candidate.id)}
+                      className="h-5 w-5 shrink-0 accent-brand"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold leading-snug">{candidate.task_name}</span>
+                      {hint && <span className="block text-xs font-bold text-warn">{hint}</span>}
+                    </span>
+                    {dueBadge(dueState, candidate)}
+                  </label>
+                );
+              }
+
+              const ids = item.entries.map((entry) => entry.task.id);
+              const ticked = ids.filter((id) => selectedIds.includes(id)).length;
+              const open = openKeys.includes(item.key);
+              const hint = item.entries.find((entry) => entry.hint)?.hint;
+              const checksId = `${item.key}-checks`;
               return (
-                <label key={candidate.id} className="flex min-h-12 cursor-pointer items-center gap-3 px-3 py-2">
-                  <input
-                    type="checkbox"
-                    checked={selectedIds.includes(candidate.id)}
-                    onChange={() => toggleTask(candidate.id)}
-                    className="h-5 w-5 shrink-0 accent-brand"
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-semibold leading-snug">{candidate.task_name}</span>
-                    {hint && <span className="block text-xs font-bold text-warn">{hint}</span>}
-                  </span>
-                  <span className={`shrink-0 text-right text-xs font-semibold tabular-nums ${DUE_TONE[dueState.status]}`}>
-                    {dueState.status === 'NoStart' ? 'Not started' : `${due.value} ${due.caption}`.trim()}
-                  </span>
-                </label>
+                <div key={item.key}>
+                  <div className="flex min-h-12 items-center gap-1 py-2 pl-3 pr-1">
+                    <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
+                      <input
+                        type="checkbox"
+                        checked={ticked === ids.length}
+                        // Some checks ticked: the box shows a dash.
+                        ref={(box) => {
+                          if (box) box.indeterminate = ticked > 0 && ticked < ids.length;
+                        }}
+                        onChange={() => toggleTasks(ids)}
+                        className="h-5 w-5 shrink-0 accent-brand"
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-semibold leading-snug">{inspectionName(ids.length)}</span>
+                        {!open && (
+                          <span className="block text-xs text-muted">
+                            {checksPreview(item.entries.map((entry) => entry.task.task_name))}
+                          </span>
+                        )}
+                        {hint && <span className="block text-xs font-bold text-warn">{hint}</span>}
+                      </span>
+                      {dueBadge(item.dueState, item.entries[0].task)}
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => toggleOpen(item.key)}
+                      aria-expanded={open}
+                      aria-controls={checksId}
+                      aria-label={open ? 'Hide the checks' : 'Show the checks'}
+                      className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-muted transition-colors hover:bg-raised hover:text-fg"
+                    >
+                      <ChevronDown size={18} className={`transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+                    </button>
+                  </div>
+                  {open && (
+                    <div id={checksId} className="divide-y divide-line border-t border-line bg-raised">
+                      {item.entries.map(({ task: check }) => (
+                        <label key={check.id} className="flex min-h-11 cursor-pointer items-center gap-3 py-2 pl-11 pr-3">
+                          <input
+                            type="checkbox"
+                            checked={selectedIds.includes(check.id)}
+                            onChange={() => toggleTask(check.id)}
+                            className="h-5 w-5 shrink-0 accent-brand"
+                          />
+                          <span className="min-w-0 flex-1 text-sm font-semibold leading-snug">{check.task_name}</span>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                </div>
               );
             })}
             {hiddenCount > 0 && (

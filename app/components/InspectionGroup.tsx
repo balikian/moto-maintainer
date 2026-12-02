@@ -3,6 +3,7 @@
 import { useId, useState, type ReactNode } from 'react';
 import { Check, ChevronDown, ClipboardCheck } from 'lucide-react';
 import type { TaskDueState } from '@/lib/maintenance';
+import { checksPreview } from '@/lib/taskGroups';
 import { dueLabel, intervalLabel } from '@/lib/taskLabels';
 import type { MaintenanceTask, UnitSystem } from '@/lib/types';
 import { DueSegments, STATUS_TEXT } from './TaskCard';
@@ -20,8 +21,6 @@ type InspectionGroupProps = {
   onLogAll: () => void;
 };
 
-const PREVIEW = 3;
-
 /**
  * Quick checks that come due together (lib/taskGroups.ts), shown as one
  * inspection: its countdown, a few of the checks by name, and when opened,
@@ -36,7 +35,7 @@ export default function InspectionGroup({ entries, dueState, unitSystem, variant
   const count = entries.length;
   const meta = `${count} quick checks · ${intervalLabel(first, unitSystem)}`;
   const names = entries.map(({ task }) => task.task_name);
-  const preview = names.slice(0, PREVIEW).join(', ') + (count > PREVIEW ? `, and ${count - PREVIEW} more` : '');
+  const preview = checksPreview(names);
 
   const details = open && (
     <div id={`${id}-checks`} className={`border-t border-line ${variant === 'card' ? 'rounded-b-2xl bg-raised' : ''}`}>

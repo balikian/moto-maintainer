@@ -453,8 +453,21 @@ released 2026-10-23, migration on production first; from
   task). Display only: no database change. On a sample Norden-style
   schedule, 35 rows under "When were these last done?" became 14 and 29
   due cards became 10. Open: whether to group the whole interval
-  ("12-month service") instead; grouping in Log service, reminder emails
-  and push (they still list checks one by one).
+  ("12-month service") instead.
+  🔨 **Grouping in reminders and Log service** (owner, 2026-12-01: do it
+  before wave 2; built, on test): the daily email lists an inspection as
+  one row ("Inspection (4 checks)", its due text, and a few checks named
+  below, `checksPreview`), its subject counts it as one task, and the
+  monthly summary does the same; push shows it as one line, so the real
+  jobs fit in its four. `reminderLines` (lib/reminders.ts) groups each
+  bike's checks apart (`groupInspections`' new `scope`). Display only:
+  each check keeps its own reminder key, so nothing is sent twice or
+  skipped. Log service shows one Inspection row whose box ticks every
+  check (a dash when only some are), with an arrow that opens the checks
+  to untick any; it starts open when only some are ticked (logging one
+  check from its card). An inspection is featured or hidden as a whole.
+  Help updated. ⏳ Owner: check Log service on test (the emails and push
+  come from production's daily run, after release).
 - 💤 **Overdue cards** ("somewhat overwhelming"): four options on the canvas
   https://claude.ai/artifact/3DgbY84PudX9M3xdG4JczD (A today's, B dot and
   bigger title, C status tag and thin line, D grouped rows). **On hold**
