@@ -123,11 +123,11 @@ do it; Claude = code or setup Claude can do.
    invite links aren't needed for a few weeks, so riders who sign up
    after that are added by email on the admin page.
    ✅ **Wave 1 went out** (owner, confirmed 2026-12-01). Before wave 2,
-   both built: item 9 (ask for feedback, released 2026-12-01), so there's
+   both done: item 9 (ask for feedback, released 2026-12-01), so there's
    time to act on what comes back; and grouping checks in Log service,
    reminder emails and push (Simpler task lists, below;
-   ready to release), so a new rider's first reminder doesn't list dozens of
-   checks. ⏳ Release, then the owner sends wave 2.
+   released 2026-12-02), so a new rider's first reminder doesn't list dozens of
+   checks. ⏳ Owner: send wave 2.
 9. ✅ **Ask riders for feedback and store reviews** (owner, 2026-12-01;
    before wave 2). Today riders only find More → Help and feedback, which
    emails support@swingarm.app. The idea: a note that asks for feedback
@@ -455,8 +455,8 @@ released 2026-10-23, migration on production first; from
   schedule, 35 rows under "When were these last done?" became 14 and 29
   due cards became 10. Open: whether to group the whole interval
   ("12-month service") instead.
-  🔨 **Grouping in reminders and Log service** (owner, 2026-12-01: do it
-  before wave 2; owner checked Log service on test 2026-12-02; ⏳ release): the daily email lists an inspection as
+  ✅ **Grouping in reminders and Log service** (owner, 2026-12-01: do it
+  before wave 2; owner checked Log service on test; released 2026-12-02): the daily email lists an inspection as
   one row ("Inspection (4 checks)", its due text, and a few checks named
   below, `checksPreview`), its subject counts it as one task, and the
   monthly summary does the same; push shows it as one line, so the real
