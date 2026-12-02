@@ -71,3 +71,29 @@ export async function updatePreferencesAction(
   if (inserted.error) return { error: `Couldn't save your settings: ${inserted.error.message}` };
   return {};
 }
+
+/**
+ * Saves what the rider did with the feedback note (lib/feedbackNote.ts): `done` (sent
+ * feedback or rated) hides it for good; `closed` (Not now or ✕) hides it for a while
+ * and counts toward hiding it for good.
+ */
+export async function feedbackNoteAction(outcome: 'done' | 'closed'): Promise<ActionResult> {
+  const { supabase, user } = await getSignedInClient();
+  if (!user) return { error: SIGNED_OUT_ERROR };
+  const now = new Date().toISOString();
+
+  if (outcome === 'done') {
+    const updated = await supabase.from('profiles').update({ feedback_note_done_at: now }).eq('id', user.id);
+    return updated.error ? { error: `Couldn't save that: ${updated.error.message}` } : {};
+  }
+  if (outcome !== 'closed') return { error: 'Unknown choice.' };
+
+  const profile = await supabase.from('profiles').select('feedback_note_closes').eq('id', user.id).maybeSingle();
+  if (profile.error) return { error: `Couldn't save that: ${profile.error.message}` };
+  const closes = typeof profile.data?.feedback_note_closes === 'number' ? profile.data.feedback_note_closes : 0;
+  const updated = await supabase
+    .from('profiles')
+    .update({ feedback_note_closed_at: now, feedback_note_closes: closes + 1 })
+    .eq('id', user.id);
+  return updated.error ? { error: `Couldn't save that: ${updated.error.message}` } : {};
+}

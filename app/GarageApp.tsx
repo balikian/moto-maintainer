@@ -13,6 +13,7 @@ import {
 } from '@/lib/actions/bikes';
 import { deleteBookingAction, saveBookingAction } from '@/lib/actions/bookings';
 import { createJobAction, deleteJobAction, updateJobAction } from '@/lib/actions/jobs';
+import { feedbackNoteAction } from '@/lib/actions/profile';
 import { createShopAction, deleteShopAction, updateShopAction } from '@/lib/actions/shops';
 import {
   createMaintenanceTaskAction,
@@ -25,6 +26,7 @@ import {
 import type { CustomModel } from '@/lib/bikeCatalog';
 import { bookedDates, type BookingInput } from '@/lib/bookings';
 import { todayIsoDate } from '@/lib/dates';
+import { feedbackNoteState, shouldShowFeedbackNote } from '@/lib/feedbackNote';
 import { splitJobs, type JobInput } from '@/lib/jobs';
 import { countTasksByStatus, findDefaultTask, hasStartPoint, scheduleOverlapsTasks, type TaskStart } from '@/lib/maintenance';
 import { fetchManuals, fetchModelSchedule, fetchModelSpecs, isHttpUrl } from '@/lib/modelData';
@@ -46,6 +48,7 @@ import BikeSpecsModal from './components/BikeSpecsModal';
 import BookedService from './components/BookedService';
 import DesktopHeader from './components/DesktopHeader';
 import ErrorList from './components/ErrorList';
+import FeedbackNote from './components/FeedbackNote';
 import GarageView from './components/GarageView';
 import GettingStarted from './components/GettingStarted';
 import JobFormModal from './components/JobFormModal';
@@ -110,7 +113,13 @@ export default function GarageApp() {
   const [errors, setErrors] = useState<string[]>([]);
   const reportError = (message: string) => setErrors((previous) => [...previous, message]);
 
-  const { preferences, updatePreferences, loading: preferencesLoading } = usePreferences(supabase, userId, reportError);
+  const { preferences, updatePreferences, loading: preferencesLoading, profile } = usePreferences(supabase, userId, reportError);
+  // Closed this visit; the account remembers it too (saveFeedbackNote).
+  const [feedbackNoteHidden, setFeedbackNoteHidden] = useState(false);
+  const saveFeedbackNote = async (outcome: 'done' | 'closed') => {
+    const result = await feedbackNoteAction(outcome);
+    if (result.error) reportError(result.error);
+  };
   const { unitSystem, theme } = preferences;
 
   // The bike you last picked, saved to your profile so it follows you across devices and sign-ins.
@@ -572,6 +581,8 @@ export default function GarageApp() {
   const statusCounts = activeBike && !tasksQuery.loading && tasks.length > 0
     ? countTasksByStatus(tasks, activeBike.current_mileage, new Date())
     : null;
+  // Shown in place of Getting started (one card at a time), which comes back after it if not closed.
+  const showFeedbackNote = !feedbackNoteHidden && shouldShowFeedbackNote(user.created_at, feedbackNoteState(profile), new Date());
 
   const addFirstBike = (
     <div className={ui.emptyState}>
@@ -656,7 +667,11 @@ export default function GarageApp() {
             </aside>
 
             <div className="grid min-w-0 grid-cols-1 gap-6">
-              <GettingStarted />
+              {showFeedbackNote ? (
+                <FeedbackNote onSave={(outcome) => void saveFeedbackNote(outcome)} onHide={() => setFeedbackNoteHidden(true)} />
+              ) : (
+                <GettingStarted />
+              )}
               <StorageCard
                 bike={activeBike}
                 onChecklist={() => setDialog({ type: 'storage', bikeId: activeBike.id, mode: 'store' })}

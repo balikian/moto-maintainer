@@ -76,5 +76,6 @@ export function usePreferences(supabase: SupabaseClient, userId: string | null, 
     if (result.error) onError(result.error);
   };
 
-  return { preferences, updatePreferences: update, loading: profile.loading };
+  // The whole row too, for things kept on it that aren't settings (the feedback note).
+  return { preferences, updatePreferences: update, loading: profile.loading, profile: profile.data ?? null };
 }

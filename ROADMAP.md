@@ -131,19 +131,32 @@ do it; Claude = code or setup Claude can do.
    before wave 2). Today riders only find More → Help and feedback, which
    emails support@swingarm.app. The idea: a note that asks for feedback
    at the support address and, in the phone apps, a review in the App
-   Store or Google Play. **Open:** when and where to show it. Ideas:
-   - When: after a rider's first few logged services, or a week or two
-     after signing up, so they've used it first; once, dismissible, with
-     a "remind me later".
-   - Where: a card at the top of Tasks (like Getting started), a line on
-     More, or a one-time email to current riders (wave 1).
-   - Store reviews: both stores have their own in-app rating sheet
-     (Apple's `requestReview`, Google Play's In-App Review API), which
-     rates without leaving the app. The stores decide whether it actually
-     shows (Apple: at most 3 times a year), and their rules forbid
-     rewards for reviews and asking only happy riders, so the note asks
-     everyone the same way. Each needs a small native plugin, like the
-     print one.
+   Store or Google Play.
+   **Decided (owner, 2026-12-01): a card at the top of Tasks, never a
+   pop-up, and it must not nag.** "How's SwingArm working for you?", in
+   the first person ("I read every email"), unsigned for now. Send
+   feedback (an email to support with the subject "SwingArm feedback" and
+   a "Sent from" line: app or website, app version, user agent); in the
+   apps also "Like it? A rating on <store> helps other riders find it."
+   and Rate on <store>; Not now. Shows 7 days after sign-up, in place of
+   Getting started (one card at a time; Getting started comes back after
+   it). Send or Rate hides it for good (a Thanks card until closed); Not
+   now or ✕ hides it for 60 days, and the second close is for good, so at
+   most twice ever. Saved on the account, so closing it on the phone hides
+   it on the website. More gets a "Rate SwingArm" row in the apps.
+   **Decided (Claude):** store links, not the stores' in-app rating
+   sheets: they may not show at all (Apple says not to call them from a
+   button), and links need no native code or store update. iPhone goes to
+   the App Store's write-review page (`?action=write-review`); Play has no
+   such link, so its listing. The stores' rules forbid rewards for reviews
+   and asking only happy riders, so everyone is asked the same way.
+   🔨 Built (Claude, 2026-12-01, on test): `lib/feedbackNote.ts` (rules,
+   tested), `FeedbackNote.tsx`, `feedbackNoteAction`, `useAppPlatform`,
+   and `20261201120000_feedback_note.sql` (three `profiles` columns:
+   `feedback_note_done_at`, `feedback_note_closed_at`,
+   `feedback_note_closes`) on test. Analytics event "Feedback note"
+   (choice). ⏳ Owner: check on test; the migration goes to production
+   before the release.
 
 **Decided (owner, 2026-10-27): announce after the phone apps and Sign in
 with Apple**, not before as first planned, so riders who hear about it can

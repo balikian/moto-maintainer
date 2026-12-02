@@ -3,10 +3,12 @@
 import { useId, useState, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { BellRing, ChevronDown, ChevronRight, LogOut, Share, SquarePlus, Upload } from 'lucide-react';
+import { useAppPlatform } from '../hooks/useAppPlatform';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
 import { turnOffPushOnThisDevice, usePush, type PushStatus } from '../hooks/usePush';
 import { useStoredToggle } from '../hooks/useStoredToggle';
 import { logout } from '@/lib/actions/auth';
+import { storeReviewLink } from '@/lib/feedbackNote';
 import type { Motorcycle, PushPreferences, ReminderPreferences, Theme, UnitSystem } from '@/lib/types';
 import Avatar from './Avatar';
 import CountBadge from './CountBadge';
@@ -370,6 +372,8 @@ export default function MoreView({
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  // The phone apps only: a link to the store's review page.
+  const review = storeReviewLink(useAppPlatform().platform);
 
   return (
     <div className="space-y-6">
@@ -459,6 +463,12 @@ export default function MoreView({
           Help and feedback
           <span className="text-sm font-semibold text-muted">{SUPPORT_EMAIL}</span>
         </a>
+        {review && (
+          <a href={review.url} target="_blank" rel="noreferrer noopener" className={`${rowClass} text-base font-bold`}>
+            Rate SwingArm
+            <span className="text-sm font-semibold text-muted">{review.store}</span>
+          </a>
+        )}
         <a href="/privacy" className={`${rowClass} text-base font-bold`}>
           Privacy policy
           <ChevronRight size={18} className="text-muted" aria-hidden="true" />

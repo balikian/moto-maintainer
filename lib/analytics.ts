@@ -21,6 +21,7 @@ type AnalyticsEvents = {
   'Push turned on': Record<string, never>;
   'Backup imported': { bikes: number };
   'Getting started closed': Record<string, never>;
+  'Feedback note': { choice: 'feedback' | 'rate' | 'not now' };
 };
 
 export type AnalyticsEventName = keyof AnalyticsEvents;
