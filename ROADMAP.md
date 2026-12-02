@@ -988,8 +988,15 @@ for now.
     stops adding more.
 - **Decided (2026-10-13):** free during early access until paid tiers are
   built. The home page says so.
-- Owner's first idea for Pro (2026-10-13): **$3.95/month or $25/year**.
-  Notes for when this is decided:
+- **Decided (owner, 2026-12-02): Pro is $3.99/month or $29.99/year**, the
+  same on the web and in both apps. $3.99 matches the App Store's price
+  steps; the yearly price is about 37% off, to favor yearly (riders who
+  park for winter would otherwise cancel each fall, and Stripe's 30¢ per
+  charge weighs less). Rough take-home: $3.99/month → about $3.39 via the
+  stores at 15%, about $3.57 via Stripe; $29.99/year → about $25.49 via the
+  stores, about $28.82 via Stripe. Before taxes.
+- Owner's first idea for Pro (2026-10-13): $3.95/month or $25/year.
+  Notes from then:
   - Store fees (check current terms before deciding): Apple takes 30%, or
     15% in its Small Business Program (under $1M a year) and on
     subscriptions after a subscriber's first year; Google Play takes 15% on
@@ -1005,8 +1012,7 @@ for now.
     $3.95 would likely be $3.99 there.
   - $25/year is about 6 months of the monthly price (47% off). A common
     yearly discount is about 2 months free, which would be about $39.
-- **Open:** final prices; whether later sign-ups get a trial after the free
-  month; whether wave 2 riders get anything extra. (Early riders: decided,
+- **Open:** whether later sign-ups get a trial after the free month; whether wave 2 riders get anything extra. (Early riders: decided,
   founding riders are on Pro for good.)
 - Technical: an `entitlements`/`subscriptions` table checked by server actions
   (never only in the UI). Payments: **Stripe** on the web. Apps sold through
