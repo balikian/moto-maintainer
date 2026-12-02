@@ -66,8 +66,9 @@ export default function FeedbackNote({ onSave, onHide }: FeedbackNoteProps) {
       {review && (
         <p className="mt-2 text-sm text-muted">Like it? A rating on {review.store} helps other riders find it.</p>
       )}
-      <div className="mt-4 flex flex-wrap items-center gap-3">
-        <a href={mailto} onClick={() => done('feedback')} className={`${ui.primaryButton} px-3 py-2`}>
+      {/* Two equal buttons in one style: neither choice matters more. The ✕ is Not now. */}
+      <div className="mt-4 grid grid-cols-2 gap-2 sm:max-w-md">
+        <a href={mailto} onClick={() => done('feedback')} className={`${ui.secondaryButton} whitespace-nowrap px-3`}>
           Send feedback
         </a>
         {review && (
@@ -76,14 +77,11 @@ export default function FeedbackNote({ onSave, onHide }: FeedbackNoteProps) {
             target="_blank"
             rel="noreferrer noopener"
             onClick={() => done('rate')}
-            className={`${ui.secondaryButton} px-3 py-2`}
+            className={`${ui.secondaryButton} whitespace-nowrap px-3`}
           >
-            Rate on {review.store}
+            Rate SwingArm
           </a>
         )}
-        <button type="button" onClick={notNow} className="text-sm font-bold text-accent hover:underline">
-          Not now
-        </button>
       </div>
     </section>
   );

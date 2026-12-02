@@ -159,6 +159,10 @@ do it; Claude = code or setup Claude can do.
    "…confusing, missing, broken or just really, really awesome").
    ✅ Released 2026-12-01, migration on production first. ⏳ Owner: the
    Rate button in the Android app (test can't show it).
+   Cleaned up (owner, 2026-12-01, from the Android app: a red, a dark and
+   a red-text choice of different widths): two equal bordered buttons
+   side by side, "Send feedback" and "Rate SwingArm" (the sentence above
+   names the store); the Not now link is gone, since ✕ does the same.
 
 **Decided (owner, 2026-10-27): announce after the phone apps and Sign in
 with Apple**, not before as first planned, so riders who hear about it can
