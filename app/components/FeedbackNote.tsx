@@ -60,8 +60,8 @@ export default function FeedbackNote({ onSave, onHide }: FeedbackNoteProps) {
       </button>
       <h2 id="feedback-note-title" className="pr-10 text-base font-extrabold">How’s SwingArm working for you?</h2>
       <p className="mt-2 text-sm text-muted">
-        SwingArm is new, and riders’ feedback decides what gets built next. What’s confusing, missing or broken?
-        I read every email.
+        SwingArm is new, and your feedback really helps decide what gets built next. Please let me know what’s
+        confusing, missing, broken or just really, really awesome. I read every email.
       </p>
       {review && (
         <p className="mt-2 text-sm text-muted">Like it? A rating on {review.store} helps other riders find it.</p>
