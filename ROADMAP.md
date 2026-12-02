@@ -127,7 +127,9 @@ do it; Claude = code or setup Claude can do.
    time to act on what comes back; and grouping checks in Log service,
    reminder emails and push (Simpler task lists, below;
    released 2026-12-02), so a new rider's first reminder doesn't list dozens of
-   checks. ⏳ Owner: send wave 2.
+   checks. **Decided (owner, 2026-12-02):** wave 2 waits a little for
+   feedback from wave 1, and for the paid tiers to be settled (section 6),
+   so it can say what Pro costs; free for about a month after it.
 9. ✅ **Ask riders for feedback and store reviews** (owner, 2026-12-01;
    before wave 2). Today riders only find More → Help and feedback, which
    emails support@swingarm.app. The idea: a note that asks for feedback
@@ -935,13 +937,55 @@ for now.
   Update link on each bike's odometer line. `dailyReminderPath` in
   `lib/reminders.ts`.
 
-## 6. Paid tiers 💤
+## 6. Paid tiers 🔨 (deciding; before wave 2)
 
-- **Proposed tiers:**
-  - **Free:** 1 bike, starter checklist, applying already-approved
-    manufacturer schedules (open: or not?), service log, spend summary.
-  - **Pro:** multiple bikes, importing a schedule from your own manual (with a
-    monthly limit to cap API cost), export/share (open), priority features.
+- **Plan (owner, 2026-12-02):** settle the tiers and prices before the
+  wave 2 announcement, so riders sign up knowing what Pro costs and when it
+  starts; keep everything free for about a month after wave 2. Waiting on
+  feedback from wave 1 meanwhile. The build (Stripe, in-app purchase,
+  entitlements) can trail the announcement but must work before the free
+  month ends; store setup (Apple's paid apps agreement, bank and tax forms,
+  subscription review) takes time of its own.
+- **Decided (owner, 2026-12-02): what's Free and what's Pro.** One free
+  tier and one Pro tier (founding riders are on Pro for good, above).
+  - **Free:** one bike; all the generic starter tasks (`genericTasksFor`:
+    10 plus the final-drive and coolant ones, 11 or 12); up to 5 custom
+    tasks; reminders by email and push; the service log and history,
+    never capped or deleted; the account data export; storage mode,
+    repairs and upgrades, how-to links, the owner's manual link, the shop.
+    Free riders can still submit manual links.
+  - **Pro:** more than one bike; manufacturer schedules; specs; manual
+    import (with a monthly limit, since each costs Claude usage); the share
+    link and printable history (often wanted when selling a bike); spend
+    summary; unlimited custom tasks; later, family or shared garages. New
+    features default to Pro unless they're basic.
+  - **Show Pro, don't hide it:** a Free rider sees what Pro would add on
+    their own bike ("Husqvarna's schedule for the Norden 901 has 39 tasks.
+    Pro adds them.").
+- **Decided (owner, 2026-12-02): going back to Free** (end of the free
+  month, cancelling, or a plan the store has ended; not the first failed
+  charge, since Apple and Google retry renewals first). Nothing is deleted.
+  - **One active bike.** A few days before Pro ends, email and push warn
+    the rider and let them pick the bike on More. If they haven't picked
+    when it ends, SwingArm picks: the profile's active bike, else the bike
+    with the latest service. Reminders continue for that bike only, and the
+    first one says so ("Reminders now cover your Norden. Open SwingArm to
+    pick a different bike."). On the next visit a card asks them to confirm
+    or change it; one free change, since SwingArm made the first pick.
+    Then it's locked on Free, except that deleting the active bike frees
+    the slot. The other bikes are read-only: history visible, no
+    reminders, no new logs. Re-subscribing turns them back on.
+  - **Starter tasks come back.** The manufacturer tasks are paused, not
+    deleted: hidden, no reminders, their records still in History. The
+    starter tasks are restored with start points carried over by category
+    (the latest logged oil change starts the starter oil task); any without
+    a match go to "When were these last done?". Re-subscribing brings the
+    manufacturer tasks back as they were. This closes the
+    subscribe-apply-cancel loophole without leaving a lapsed rider worse
+    off than a Free one (silencing the manufacturer tasks would have left
+    their only bike with no reminders).
+  - **Custom tasks** already made keep working, even past 5; the limit only
+    stops adding more.
 - **Decided (2026-10-13):** free during early access until paid tiers are
   built. The home page says so.
 - Owner's first idea for Pro (2026-10-13): **$3.95/month or $25/year**.
@@ -961,8 +1005,9 @@ for now.
     $3.95 would likely be $3.99 there.
   - $25/year is about 6 months of the monthly price (47% off). A common
     yearly discount is about 2 months free, which would be about $39.
-- **Open:** final prices, whether early riders get grandfathered, free trial
-  length.
+- **Open:** final prices; whether later sign-ups get a trial after the free
+  month; whether wave 2 riders get anything extra. (Early riders: decided,
+  founding riders are on Pro for good.)
 - Technical: an `entitlements`/`subscriptions` table checked by server actions
   (never only in the UI). Payments: **Stripe** on the web. Apps sold through
   the App Store/Play must use their in-app purchase for digital subscriptions;
