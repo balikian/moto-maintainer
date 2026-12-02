@@ -127,7 +127,7 @@ do it; Claude = code or setup Claude can do.
    and grouping checks in Log service, reminder emails and push (Simpler
    task lists, below), so a new rider's first reminder doesn't list dozens
    of checks.
-9. ⏳ **Ask riders for feedback and store reviews** (owner, 2026-12-01;
+9. ✅ **Ask riders for feedback and store reviews** (owner, 2026-12-01;
    before wave 2). Today riders only find More → Help and feedback, which
    emails support@swingarm.app. The idea: a note that asks for feedback
    at the support address and, in the phone apps, a review in the App
@@ -155,8 +155,10 @@ do it; Claude = code or setup Claude can do.
    and `20261201120000_feedback_note.sql` (three `profiles` columns:
    `feedback_note_done_at`, `feedback_note_closed_at`,
    `feedback_note_closes`) on test. Analytics event "Feedback note"
-   (choice). ⏳ Owner: check on test; the migration goes to production
-   before the release.
+   (choice). ✅ Owner checked on test (wording changed to the owner's:
+   "…confusing, missing, broken or just really, really awesome").
+   ✅ Released 2026-12-01, migration on production first. ⏳ Owner: the
+   Rate button in the Android app (test can't show it).
 
 **Decided (owner, 2026-10-27): announce after the phone apps and Sign in
 with Apple**, not before as first planned, so riders who hear about it can
