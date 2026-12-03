@@ -89,6 +89,16 @@ add a line when a feature ships. Main code paths are in brackets.
 - Shared history `/share/<token>`: read-only for anyone with an active token; revoked or short tokens show "isn't available"; no email shown. [`app/share/[token]`, `get_shared_history`]
 - Revoke a share link: the old link stops at once; a new one gets a new token. [`revokeShareLinkAction`, `createShareLinkAction`]
 
+## Plans (Free and Pro)
+
+Full walk-through: `docs/test-plans/free-and-pro.md`.
+
+- Who has Pro: founding riders, then an admin's grant, then everyone until Admin → Plans' date; no date means everyone. More → Plan says which. [`planFor`, `usePlan`, `PlanGroupContent`]
+- Free: one bike (Add bike opens About Pro), starter tasks only (a schedule is offered as Pro), up to 5 custom tasks, no specs, share, print or spending. The server refuses each even from a stale tab. [`lib/planServer.ts`, `ProDialog`]
+- Pro ends: the app or the daily job keeps one bike (the rider's pick, else the open bike, else the first), pauses its manufacturer tasks and brings back the starter tasks with start points carried over; other bikes are read-only. The rider may change SwingArm's pick once. [`planChangesFor`, `apply_plan_changes`, `FreeBikeCard`, `ReadOnlyBikeCard`]
+- Pro comes back: paused tasks return, taking newer start points from service logged on Free; the starter tasks that stood in are removed. [`planProSwitch`]
+- Notices: "Pro ends on …" 5 days before and "Pro has ended" once after, by email and push, only to riders it changes something for. [`planNoticeFor`, `lib/planNotice.ts`]
+
 ## Admin
 
 - `/admin` is 404 for non-admins; admins see manuals without a schedule, new makes/models and manual links to review. [`app/admin/page.tsx`, `is_app_admin`]

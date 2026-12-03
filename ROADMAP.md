@@ -937,7 +937,7 @@ for now.
   Update link on each bike's odometer line. `dailyReminderPath` in
   `lib/reminders.ts`.
 
-## 6. Paid tiers 🔨 (tiers, prices and trial decided 2026-12-02; next: build)
+## 6. Paid tiers 🔨 (decided 2026-12-02; step 1, the plans, built 2026-12-02; next: test, then payments)
 
 - **Plan (owner, 2026-12-02):** settle the tiers and prices before the
   wave 2 announcement, so riders sign up knowing what Pro costs and when it
@@ -967,8 +967,9 @@ for now.
   charge, since Apple and Google retry renewals first). Nothing is deleted.
   - **One active bike.** A few days before Pro ends, email and push warn
     the rider and let them pick the bike on More. If they haven't picked
-    when it ends, SwingArm picks: the profile's active bike, else the bike
-    with the latest service. Reminders continue for that bike only, and the
+    when it ends, SwingArm picks: the profile's active bike, else their
+    first bike (as built; "the bike with the latest service" was the first
+    idea). Reminders continue for that bike only, and the
     first one says so ("Reminders now cover your Norden. Open SwingArm to
     pick a different bike."). On the next visit a card asks them to confirm
     or change it; one free change, since SwingArm made the first pick.
@@ -1019,7 +1020,36 @@ for now.
   automatic trial would swap a new rider's manufacturer tasks back to
   starter tasks two weeks in, before they'd chosen anything.
 - **Open:** whether wave 2 riders get anything extra. (Early riders:
-  decided, founding riders are on Pro for good.)
+  decided, founding riders are on Pro for good.) Suggested 2026-12-02,
+  waiting on the owner: everyone keeps Pro until a fixed date, April 1,
+  2027 (about 3 months after a January wave 2), set in admin as the Free
+  plan's start. A date everyone shares is simpler to announce than "3
+  months from sign-up".
+- **Built: step 1, the plans (2026-12-02, on develop; migration
+  `20261202120000_plans.sql` on swingarm-test only).** Test plan:
+  `docs/test-plans/free-and-pro.md`.
+  - Who has Pro (`planFor`, `lib/plans.ts`): founding riders; else an
+    admin's grant (`pro_grants`, with an optional last day); else everyone
+    until `plan_settings.free_limits_start_on`. No date (today's state)
+    means everyone has Pro. Subscriptions join this list with payments.
+  - Admin → Plans: the date Free's limits start, and Pro given by email.
+  - Limits are checked in the server actions (`lib/planServer.ts`); the UI
+    shows About Pro (`ProDialog`) where a Free rider reaches for Pro.
+    Row-level security doesn't enforce them yet (a rider calling Supabase
+    directly could); hardening that in the database is a later option.
+  - Tasks know where they came from (`source`: starter, schedule, custom)
+    and manufacturer tasks pause on Free (`paused_at`). The switch both
+    ways is `apply_plan_changes`, run by the app when it sees a mismatch
+    and by the daily job for riders who don't visit.
+  - The daily job sends "Pro ends on …" 5 days before and "Pro has ended"
+    once after, under the task reminder switches, only to riders it changes
+    something for (more than one bike, or manufacturer tasks). On Free it
+    reminds about the tracked bike only; the monthly summary too.
+  - **Decided while building:** share links made on Pro keep working on
+    Free (only making new ones is Pro). Custom tasks past 5 keep working.
+  - **Before setting the date on production:** subscribing has to work,
+    since the "Pro ends" email tells riders to keep Pro from More. About
+    Pro says "Subscribing opens soon" until then.
 - Technical: an `entitlements`/`subscriptions` table checked by server actions
   (never only in the UI). Payments: **Stripe** on the web. Apps sold through
   the App Store/Play must use their in-app purchase for digital subscriptions;
@@ -1027,7 +1057,7 @@ for now.
 - Opening manual import to non-admins happens here (pending review stays).
 - Any bike limit (e.g. Free = 1 bike) must also be checked in
   `importAccountDataAction`, which adds bikes without going through
-  `addBikeAction`.
+  `addBikeAction`. Done in step 1.
 
 ## 7. Phone apps (iOS and Android) 🔨
 
