@@ -3,6 +3,8 @@
 import { isFutureEverywhere, isIsoDate } from '../dates';
 import { baselineFromLogs, fromNewBaseline, logMileage, purchaseBaseline, startTodayBaseline, type TaskStart } from '../maintenance';
 import { guessCategory, isTaskCategory, type TaskCategory } from '../taskCategories';
+import { bikeWriteError, loadRiderPlan, rowWriteError } from '../planServer';
+import { canAddCustomTask, CUSTOM_TASK_LIMIT_ERROR, isBikeWritable, READ_ONLY_BIKE_ERROR } from '../plans';
 import { normalizeShop, SHOP_MAX_LENGTH } from '../serviceVisits';
 import { getSignedInClient } from '../supabase/server';
 import { normalizeMileage } from '../units';
@@ -43,6 +45,17 @@ export async function createMaintenanceTaskAction(
   if (!isIsoDate(input.baselineDate)) return { error: 'Please enter a valid date.' };
   if (isFutureEverywhere(input.baselineDate)) return { error: 'The date it was last done can’t be in the future.' };
 
+  // On Free: only the bike Free keeps, with up to FREE_CUSTOM_TASK_LIMIT custom tasks.
+  const rider = await loadRiderPlan(supabase, user.id);
+  if ('error' in rider) return rider;
+  const { plan, freeBikeId } = rider.data;
+  if (!isBikeWritable(plan, freeBikeId, input.motorcycleId)) return { error: READ_ONLY_BIKE_ERROR };
+  if (!plan.pro) {
+    const existing = await supabase.from('maintenance_tasks').select('task_name,source,paused_at').eq('motorcycle_id', input.motorcycleId);
+    if (existing.error) return { error: existing.error.message };
+    if (!canAddCustomTask(plan, existing.data ?? [])) return { error: CUSTOM_TASK_LIMIT_ERROR };
+  }
+
   // Left blank, it counts from the bike's odometer (as Log service does).
   let baselineOdometer = typedOdometer;
   if (baselineOdometer === null) {
@@ -67,6 +80,7 @@ export async function createMaintenanceTaskAction(
       notes: input.notes?.trim() || null,
       is_diy: true,
       category: isTaskCategory(input.category) ? input.category : guessCategory(taskName),
+      source: 'custom',
     })
     .select('id')
     .single();
@@ -87,6 +101,8 @@ export async function updateTaskIntervalsAction(
   if (intervalMileage === null || intervalMonths === null) {
     return { error: 'Intervals must be whole, non-negative numbers.' };
   }
+  const readOnly = await rowWriteError(supabase, user.id, 'maintenance_tasks', taskId);
+  if (readOnly) return { error: readOnly };
 
   const { data, error } = await supabase
     .from('maintenance_tasks')
@@ -106,6 +122,8 @@ export async function updateTaskIntervalsAction(
 export async function deleteTaskAction(taskId: string): Promise<ActionResult> {
   const { supabase, user } = await getSignedInClient();
   if (!user) return { error: SIGNED_OUT_ERROR };
+  const readOnly = await rowWriteError(supabase, user.id, 'maintenance_tasks', taskId);
+  if (readOnly) return { error: readOnly };
 
   // Keep past service records; just detach them from the task being removed.
   const detach = await supabase.from('service_logs').update({ task_id: null }).eq('task_id', taskId);
@@ -163,6 +181,8 @@ export async function logServiceAction(input: LogServiceActionInput): Promise<Ac
   if (!isIsoDate(input.performedAt)) return { error: 'Please enter a valid date.' };
   if (isFutureEverywhere(input.performedAt)) return { error: 'The service date can’t be in the future.' };
   if (input.odometerAtService !== null && odometer === null) return { error: 'Please enter a valid odometer reading.' };
+  const readOnly = await bikeWriteError(supabase, user.id, input.motorcycleId);
+  if (readOnly) return { error: readOnly };
 
   const bike = await supabase.from('motorcycles').select('current_mileage').eq('id', input.motorcycleId).maybeSingle();
   if (bike.error) return { error: bike.error.message };
@@ -262,6 +282,8 @@ export async function logServiceAction(input: LogServiceActionInput): Promise<Ac
 export async function deleteServiceLogAction(logId: string): Promise<ActionResult> {
   const { supabase, user } = await getSignedInClient();
   if (!user) return { error: SIGNED_OUT_ERROR };
+  const readOnly = await rowWriteError(supabase, user.id, 'service_logs', logId);
+  if (readOnly) return { error: readOnly };
 
   const lookup = await supabase
     .from('service_logs')
@@ -335,6 +357,8 @@ export async function setTaskStartAction(input: {
   if (input.taskIds.length === 0) return {};
   if (!['today', 'new', 'bought'].includes(input.start)) return { error: 'Choose when to start counting.' };
   if (!isIsoDate(input.today)) return { error: 'Please enter a valid date.' };
+  const readOnly = await bikeWriteError(supabase, user.id, input.motorcycleId);
+  if (readOnly) return { error: readOnly };
 
   const bike = await supabase.from('motorcycles').select('year,current_mileage,purchased_on,purchase_mileage').eq('id', input.motorcycleId).maybeSingle();
   if (bike.error) return { error: bike.error.message };

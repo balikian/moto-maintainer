@@ -2,6 +2,8 @@
 
 import { getDefaultTasks } from '../maintenance';
 import { fetchModelSchedule, literalPattern } from '../modelData';
+import { loadRiderPlan } from '../planServer';
+import { PRO_ONLY_ERROR } from '../plans';
 import { extractScheduleFromPages, ManualReadError, type ExtractedSchedule, type ExtractedTask } from '../scheduleExtraction';
 import { modelsToSave, nameKey, planScheduleApply, validatePageImages } from '../scheduleImport';
 import { extractSpecsFromPages, type ExtractedSpecs } from '../specExtraction';
@@ -182,6 +184,11 @@ export async function applyModelScheduleAction(
   const { supabase, user } = await getSignedInClient();
   if (!user) return { error: SIGNED_OUT_ERROR };
 
+  // Manufacturer schedules are part of Pro.
+  const rider = await loadRiderPlan(supabase, user.id);
+  if ('error' in rider) return rider;
+  if (!rider.data.plan.pro) return { error: PRO_ONLY_ERROR };
+
   const bikeLookup = await supabase.from('motorcycles').select('*').eq('id', bikeId).maybeSingle();
   if (bikeLookup.error) return { error: bikeLookup.error.message };
   const bike = bikeLookup.data as Motorcycle | null;
@@ -191,7 +198,7 @@ export async function applyModelScheduleAction(
   if (schedule.error) return { error: schedule.error.message };
   if (!schedule.data) return { error: `There's no manufacturer schedule for the ${bike.year} ${bike.make} ${bike.model} yet.` };
 
-  const existing = await supabase.from('maintenance_tasks').select('id,task_name').eq('motorcycle_id', bike.id);
+  const existing = await supabase.from('maintenance_tasks').select('id,task_name,source').eq('motorcycle_id', bike.id);
   if (existing.error) return { error: existing.error.message };
   const logs = await supabase
     .from('service_logs')
@@ -204,8 +211,13 @@ export async function applyModelScheduleAction(
     currentMileage: bike.current_mileage,
   });
 
+  // A rider's own task with a schedule task's name becomes that schedule task (starter tasks stay starter tasks).
+  const customIds = new Set((existing.data ?? []).filter((task) => task.source === 'custom').map((task) => task.id as string));
   for (const { id, ...intervals } of plan.updates) {
-    const { error } = await supabase.from('maintenance_tasks').update(intervals).eq('id', id);
+    const { error } = await supabase
+      .from('maintenance_tasks')
+      .update({ ...intervals, ...(customIds.has(id) ? { source: 'schedule' } : {}) })
+      .eq('id', id);
     if (error) return { error: error.message };
   }
 
@@ -223,6 +235,7 @@ export async function applyModelScheduleAction(
           last_performed_date: task.last_performed_date,
           motorcycle_id: bike.id,
           user_id: user.id,
+          source: 'schedule',
         }))
       )
       .select('id,task_name');

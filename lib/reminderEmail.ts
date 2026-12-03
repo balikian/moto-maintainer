@@ -1,4 +1,5 @@
 import { bikeTitle } from './historyExport';
+import type { PlanNoticeContent } from './planNotice';
 import {
   allReminders,
   bikePath,
@@ -356,4 +357,23 @@ export function monthlySummaryEmail(summary: MonthlySummary, units: UnitSystem, 
   const foot = footer('You get this because the monthly summary is on.', links);
   text.push('', '--', foot.text);
   return { subject: `Your ${name} in SwingArm`, html: layout(rows.join('\n'), foot.html), text: text.join('\n') };
+}
+
+// --- The plan: "Pro ends" and "Pro has ended" ---
+
+/** A plan notice (lib/planNotice.ts) as an email. Sent under the task reminder switch. */
+export function planNoticeEmail(content: PlanNoticeContent, links: EmailLinks): Email {
+  const rows: string[] = [heading(content.subject)];
+  const text: string[] = [content.subject, ''];
+  for (const sentence of content.paragraphs) {
+    rows.push(paragraph(escapeHtml(sentence)));
+    text.push(sentence, '');
+  }
+  const target = new URL(content.button.path, links.appUrl).href;
+  rows.push(button(target, content.button.label));
+  text.push(`${content.button.label}: ${target}`);
+
+  const foot = footer('You get this because task reminders are on.', links);
+  text.push('', '--', foot.text);
+  return { subject: content.subject, html: layout(rows.join('\n'), foot.html), text: text.join('\n') };
 }

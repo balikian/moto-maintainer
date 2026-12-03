@@ -24,7 +24,12 @@ import type { MaintenanceTask, UnitSystem } from './types';
 export type ReminderTask = Pick<
   MaintenanceTask,
   'id' | 'task_name' | 'interval_mileage' | 'interval_months' | 'last_performed_mileage' | 'last_performed_date'
->;
+> & {
+  /** Where it came from (lib/plans.ts taskSource); missing in older data. */
+  source?: string | null;
+  /** Set while paused on Free: never reminded. */
+  paused_at?: string | null;
+};
 
 export type ReminderBike = {
   id: string;
@@ -60,7 +65,27 @@ export type ReminderRider = {
   /** Keys of reminders already sent. */
   sent: string[];
   bikes: ReminderBike[];
+  // What decides the rider's plan (lib/plans.ts); missing in older data, which means Pro for everyone.
+  founding?: boolean;
+  grant?: { ends_on: string | null } | null;
+  free_bike_id?: string | null;
+  free_bike_picked_by?: string | null;
+  active_bike_id?: string | null;
 };
+
+/**
+ * The part of a rider's garage their plan reminds them about: on Free only
+ * the bike Free keeps (`freeBikeId`; the others are read-only), and never a
+ * paused task. Pro: every bike.
+ */
+export function remindedPart(rider: ReminderRider, freeBikeId: string | null | 'all'): ReminderRider {
+  return {
+    ...rider,
+    bikes: rider.bikes
+      .filter((bike) => freeBikeId === 'all' || bike.id === freeBikeId)
+      .map((bike) => ({ ...bike, tasks: bike.tasks.filter((task) => !task.paused_at) })),
+  };
+}
 
 /**
  * A device the rider turned push on for, saved in `push_subscriptions`: a

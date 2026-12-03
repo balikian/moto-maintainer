@@ -4,6 +4,8 @@ import { BASE_CATALOG, isInCatalog } from '../bikeCatalog';
 import { isFutureEverywhere } from '../dates';
 import { checkPurchase, DEFAULT_BIKE_SETUP, getDefaultTasks, NO_START, type BikePurchase, type BikeSetup } from '../maintenance';
 import { fetchModelSchedule } from '../modelData';
+import { bikeWriteError, loadRiderPlan } from '../planServer';
+import { ADD_BIKE_ERROR, canAddBike, PRO_ONLY_ERROR } from '../plans';
 import { cleanBikeSpecs, type BikeSpecs } from '../specs';
 import { checkStoredOn, cleanBatteryType, cleanStorageChecklist } from '../storage';
 import { getSignedInClient } from '../supabase/server';
@@ -87,6 +89,11 @@ export async function addBikeAction(input: AddBikeInput): Promise<ActionResult<M
   const purchase = cleanPurchase(input.purchase, { year, currentMileage });
   if ('error' in purchase) return purchase;
 
+  const rider = await loadRiderPlan(supabase, user.id);
+  if ('error' in rider) return rider;
+  const { plan } = rider.data;
+  if (!canAddBike(plan, rider.data.bikes.length)) return { error: ADD_BIKE_ERROR };
+
   const { data: bike, error } = await supabase
     .from('motorcycles')
     .insert({
@@ -106,17 +113,19 @@ export async function addBikeAction(input: AddBikeInput): Promise<ActionResult<M
     return { error: error ? bikeSaveError(error) : 'Unable to add this motorcycle right now.' };
   }
 
-  // The manufacturer's schedule if we have one for this model, else generic tasks.
+  // The manufacturer's schedule if we have one for this model (a Pro feature), else generic tasks.
   // A lookup failure shouldn't block adding the bike, so it falls back too.
   // We don't know when anything was last done, so the tasks start without a
   // start point and the rider sets one (log a past service, today, or from new).
-  const schedule = await fetchModelSchedule(supabase, { year, make, model });
+  const schedule = plan.pro ? (await fetchModelSchedule(supabase, { year, make, model })).data : null;
+  const source = schedule?.model_schedule_tasks.length ? 'schedule' : 'starter';
 
   const { error: seedError } = await supabase.from('maintenance_tasks').insert(
-    getDefaultTasks(schedule.data, setup).map((task) => ({
+    getDefaultTasks(schedule, setup).map((task) => ({
       ...task,
       motorcycle_id: bike.id,
       user_id: user.id,
+      source,
       ...NO_START,
     }))
   );
@@ -146,6 +155,8 @@ export async function updateBikeAction(
   if (!make || !model || !year) {
     return { error: 'Please choose a year, make, and model.' };
   }
+  const readOnly = await bikeWriteError(supabase, user.id, bikeId);
+  if (readOnly) return { error: readOnly };
 
   const current = await supabase.from('motorcycles').select('current_mileage').eq('id', bikeId).maybeSingle();
   if (current.error) return { error: current.error.message };
@@ -180,6 +191,8 @@ export async function updateOdometerAction(bikeId: string, mileage: number): Pro
   if (currentMileage === null) {
     return { error: 'Please enter a valid odometer reading.' };
   }
+  const readOnly = await bikeWriteError(supabase, user.id, bikeId);
+  if (readOnly) return { error: readOnly };
 
   const { data, error } = await supabase
     .from('motorcycles')
@@ -196,6 +209,11 @@ export async function updateOdometerAction(bikeId: string, mileage: number): Pro
 export async function updateBikeSpecsAction(bikeId: string, specs: BikeSpecs): Promise<ActionResult> {
   const { supabase, user } = await getSignedInClient();
   if (!user) return { error: SIGNED_OUT_ERROR };
+
+  // Specs are part of Pro.
+  const rider = await loadRiderPlan(supabase, user.id);
+  if ('error' in rider) return rider;
+  if (!rider.data.plan.pro) return { error: PRO_ONLY_ERROR };
 
   const { data, error } = await supabase
     .from('motorcycles')
@@ -220,6 +238,8 @@ export type StorageChange =
 export async function updateStorageAction(bikeId: string, change: StorageChange): Promise<ActionResult> {
   const { supabase, user } = await getSignedInClient();
   if (!user) return { error: SIGNED_OUT_ERROR };
+  const readOnly = await bikeWriteError(supabase, user.id, bikeId);
+  if (readOnly) return { error: readOnly };
 
   let update: Record<string, unknown>;
   if ('checklist' in change) {
@@ -238,6 +258,7 @@ export async function updateStorageAction(bikeId: string, change: StorageChange)
   return {};
 }
 
+/** Removes a bike with its tasks and history. Allowed on Free for any bike, read-only or not. */
 export async function deleteBikeAction(bikeId: string): Promise<ActionResult> {
   const { supabase, user } = await getSignedInClient();
   if (!user) return { error: SIGNED_OUT_ERROR };

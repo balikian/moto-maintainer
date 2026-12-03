@@ -1,6 +1,7 @@
 'use server';
 
 import { cleanBooking, type BookingInput } from '../bookings';
+import { bikeWriteError, rowWriteError } from '../planServer';
 import { getSignedInClient } from '../supabase/server';
 import type { ServiceBooking } from '../types';
 import { SIGNED_OUT_ERROR, type ActionResult } from './result';
@@ -25,6 +26,8 @@ export async function saveBookingAction(
 
   const cleaned = cleanBooking(input ?? {});
   if ('error' in cleaned) return cleaned;
+  const readOnly = await bikeWriteError(supabase, user.id, input.motorcycleId);
+  if (readOnly) return { error: readOnly };
 
   // Only the bike's own tasks.
   const { data: tasks, error: tasksError } = await supabase
@@ -49,6 +52,8 @@ export async function saveBookingAction(
 export async function deleteBookingAction(bookingId: string): Promise<ActionResult> {
   const { supabase, user } = await getSignedInClient();
   if (!user) return { error: SIGNED_OUT_ERROR };
+  const readOnly = await rowWriteError(supabase, user.id, 'service_bookings', bookingId);
+  if (readOnly) return { error: readOnly };
 
   const { error } = await supabase.from('service_bookings').delete().eq('id', bookingId);
   if (error) return { error: error.message };

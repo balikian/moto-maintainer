@@ -3,6 +3,8 @@
 import { randomUUID } from 'node:crypto';
 import { jobForEachLog, parseAccountImportText, taskIdForLog, taskIdsByName, type ImportBike } from '../accountImport';
 import { todayIsoDate } from '../dates';
+import { loadRiderPlan } from '../planServer';
+import { ADD_BIKE_ERROR, canAddBike, taskSource } from '../plans';
 import { getSignedInClient } from '../supabase/server';
 import { SIGNED_OUT_ERROR, type ActionResult } from './result';
 
@@ -66,6 +68,8 @@ async function saveBike(supabase: SignedInClient, userId: string, bike: ImportBi
           last_performed_date: task.lastPerformedDate,
           is_diy: task.isDiy,
           notes: task.notes,
+          // The file doesn't say where a task came from: the starter tasks are known by name, the rest count as the rider's.
+          source: taskSource({ task_name: task.taskName }),
         }))
       )
       .select('id,task_name');
@@ -138,6 +142,11 @@ export async function importAccountDataAction(
     .filter((index) => Number.isInteger(index) && index >= 0 && index < bikes.length)
     .sort((a, b) => a - b);
   if (chosen.length === 0) return { error: 'Choose at least one bike to import.' };
+
+  // Free tracks one bike, so an import can't go past it.
+  const rider = await loadRiderPlan(supabase, user.id);
+  if ('error' in rider) return rider;
+  if (!canAddBike(rider.data.plan, rider.data.bikes.length + chosen.length - 1)) return { error: ADD_BIKE_ERROR };
 
   const { data: ownShops, error: shopsError } = await supabase.from('shops').select('id,name');
   if (shopsError) return { error: shopsError.message };

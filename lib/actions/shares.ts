@@ -1,13 +1,23 @@
 'use server';
 
 import { randomBytes } from 'node:crypto';
+import { loadRiderPlan } from '../planServer';
+import { PRO_ONLY_ERROR } from '../plans';
 import { getSignedInClient } from '../supabase/server';
 import { SIGNED_OUT_ERROR, type ActionResult } from './result';
 
-/** Returns the bike's active share token, creating one if it doesn't have one yet. */
+/**
+ * Returns the bike's active share token, creating one if it doesn't have one
+ * yet. Sharing is part of Pro; a link made on Pro keeps working on Free, and
+ * can still be turned off.
+ */
 export async function createShareLinkAction(bikeId: string): Promise<ActionResult<{ token: string }>> {
   const { supabase, user } = await getSignedInClient();
   if (!user) return { error: SIGNED_OUT_ERROR };
+
+  const rider = await loadRiderPlan(supabase, user.id);
+  if ('error' in rider) return rider;
+  if (!rider.data.plan.pro) return { error: PRO_ONLY_ERROR };
 
   const existing = await supabase
     .from('history_shares')

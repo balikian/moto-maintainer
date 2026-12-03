@@ -1,6 +1,7 @@
 'use server';
 
 import { cleanJob, type JobInput } from '../jobs';
+import { bikeWriteError, rowWriteError } from '../planServer';
 import { getSignedInClient } from '../supabase/server';
 import type { BikeJob } from '../types';
 import { SIGNED_OUT_ERROR, type ActionResult } from './result';
@@ -16,6 +17,8 @@ export async function createJobAction(motorcycleId: string, input: JobInput): Pr
 
   const cleaned = cleanJob(input ?? {});
   if ('error' in cleaned) return cleaned;
+  const readOnly = await bikeWriteError(supabase, user.id, motorcycleId);
+  if (readOnly) return { error: readOnly };
 
   const { data, error } = await supabase
     .from('bike_jobs')
@@ -32,6 +35,8 @@ export async function updateJobAction(jobId: string, input: JobInput): Promise<A
 
   const cleaned = cleanJob(input ?? {});
   if ('error' in cleaned) return cleaned;
+  const readOnly = await rowWriteError(supabase, user.id, 'bike_jobs', jobId);
+  if (readOnly) return { error: readOnly };
 
   const { data, error } = await supabase.from('bike_jobs').update(cleaned.job).eq('id', jobId).select('id');
   if (error) return { error: error.message };
@@ -47,6 +52,8 @@ export async function updateJobAction(jobId: string, input: JobInput): Promise<A
 export async function deleteJobAction(jobId: string): Promise<ActionResult> {
   const { supabase, user } = await getSignedInClient();
   if (!user) return { error: SIGNED_OUT_ERROR };
+  const readOnly = await rowWriteError(supabase, user.id, 'bike_jobs', jobId);
+  if (readOnly) return { error: readOnly };
 
   const { error } = await supabase.from('bike_jobs').delete().eq('id', jobId);
   if (error) return { error: error.message };

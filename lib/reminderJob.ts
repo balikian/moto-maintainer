@@ -1,12 +1,16 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { sendEmail } from './email';
 import { sendPush } from './push';
-import { dailyPush, type PushMessage } from './pushMessage';
+import { dailyPush, planNoticePush, type PushMessage } from './pushMessage';
 import { toIsoDate } from './dates';
+import { planNoticeContent } from './planNotice';
+import { riderPlan, riderPlanChanges, riderPlanNotice, riderRemindedPart, withChanges } from './planReminders';
+import type { PlanChanges } from './plans';
 import {
   adminReviewEmail,
   dailyReminderEmail,
   monthlySummaryEmail,
+  planNoticeEmail,
   type AdminReviewDigest,
   type Email,
   type EmailLinks,
@@ -18,6 +22,7 @@ import {
   planDailyReminders,
   planMonthlySummary,
   planPushReminders,
+  PUSH_KEY_PREFIX,
   type DailyReminders,
   type ReminderRider,
 } from './reminders';
@@ -29,6 +34,12 @@ import {
 // Push goes to each of the rider's devices; devices the push service says are
 // gone are deleted. Admins also get one email a day listing rider submissions
 // waiting for review, when there are any (admin_review_digest).
+//
+// Plans (lib/plans.ts): first, each rider's garage is brought in line with
+// their plan (reminder_job_apply_plan_changes), so a rider who went back to
+// Free without opening SwingArm gets reminders for their starter tasks. Free
+// riders hear only about the bike Free keeps; paused tasks never. Riders whose
+// Pro is about to end, or just ended, get one notice each (lib/planNotice.ts).
 
 /** Stays under Resend's free plan (100 a day, sign-in emails included). Leftovers go tomorrow. */
 const MAX_EMAILS_PER_RUN = 80;
@@ -47,6 +58,8 @@ export type ReminderJobResult = {
   push: { sent: number; failed: number; removed: number };
   /** Admins emailed about submissions waiting for review. */
   admin: { sent: number; failed: number };
+  /** Riders whose garage was brought in line with their plan (or would be, in a dry run), and failures. */
+  plan: { switched: number; failed: number };
   errors: string[];
   /** Dry run only: what would be sent. */
   preview?: { to: string; subject: string; keys: string[] }[];
@@ -94,19 +107,75 @@ export async function runReminderJob({ secret, today, baseUrl, dryRun, onlyEmail
   const supabase = jobClient();
   const monthly = isMonthlySummaryDay(today) ? lastMonthRange(today) : null;
 
-  const { data, error } = await supabase.rpc('reminder_job_data', {
-    job_secret: secret,
-    spend_from: monthly?.from ?? null,
-    spend_to: monthly?.to ?? null,
+  const settings = await supabase.from('plan_settings').select('free_limits_start_on').maybeSingle();
+  if (settings.error) throw new Error(`Couldn't read plan settings: ${settings.error.message}`);
+  const freeLimitsStartOn = (settings.data?.free_limits_start_on as string | null | undefined) ?? null;
+
+  const loadRiders = async () => {
+    const { data, error } = await supabase.rpc('reminder_job_data', {
+      job_secret: secret,
+      spend_from: monthly?.from ?? null,
+      spend_to: monthly?.to ?? null,
+    });
+    if (error) throw new Error(`Couldn't read reminder data: ${error.message}`);
+    return ((data ?? []) as ReminderRider[]).filter((rider) => !onlyEmail || rider.email.toLowerCase() === onlyEmail.toLowerCase());
+  };
+  let riders = await loadRiders();
+
+  // Garages first: a dry run only imagines the changes; a real run makes them, then reads again for the new tasks' ids.
+  const planResult = { switched: 0, failed: 0 };
+  const planErrors: string[] = [];
+  const toApply: { rider: ReminderRider; changes: PlanChanges }[] = [];
+  riders = riders.map((rider) => {
+    const changes = riderPlanChanges(rider, riderPlan(rider, freeLimitsStartOn, today));
+    if (!changes) return rider;
+    if (dryRun) {
+      planResult.switched += 1;
+      return withChanges(rider, changes, today);
+    }
+    toApply.push({ rider, changes });
+    return rider;
   });
-  if (error) throw new Error(`Couldn't read reminder data: ${error.message}`);
-  const riders = ((data ?? []) as ReminderRider[]).filter(
-    (rider) => !onlyEmail || rider.email.toLowerCase() === onlyEmail.toLowerCase()
-  );
+  for (const { rider, changes } of toApply) {
+    const applied = await supabase.rpc('reminder_job_apply_plan_changes', {
+      job_secret: secret,
+      rider: rider.user_id,
+      p_free_bike: changes.freeBikeId,
+      p_pause: changes.pause,
+      p_unpause: changes.unpause,
+      p_baselines: changes.baselines,
+      p_add: changes.add,
+      p_remove: changes.remove,
+    });
+    if (applied.error) {
+      planResult.failed += 1;
+      planErrors.push(`plan changes for ${rider.user_id}: ${applied.error.message}`);
+    } else {
+      planResult.switched += 1;
+    }
+  }
+  if (planResult.switched > 0 && !dryRun) riders = await loadRiders();
 
   const outgoing: Outgoing[] = [];
   const outgoingPush: OutgoingPush[] = [];
-  for (const rider of riders) {
+  for (const fullRider of riders) {
+    const plan = riderPlan(fullRider, freeLimitsStartOn, today);
+
+    // "Pro ends on …" or "Pro has ended", once, by email and push under the task reminder switches.
+    const notice = riderPlanNotice(fullRider, plan, today);
+    if (notice) {
+      const content = planNoticeContent(notice);
+      if (fullRider.task_reminders) {
+        const links = linksFor(baseUrl, fullRider, 'daily');
+        outgoing.push({ rider: fullRider, kind: 'daily', keys: [notice.notice.key], build: () => planNoticeEmail(content, links) });
+      }
+      if (fullRider.push.length > 0 && fullRider.push_task_reminders) {
+        outgoingPush.push({ rider: fullRider, keys: [PUSH_KEY_PREFIX + notice.notice.key], build: () => planNoticePush(content) });
+      }
+    }
+
+    // On Free, only the bike Free keeps; never a paused task.
+    const rider = riderRemindedPart(fullRider, plan);
     const push = planPushReminders(rider, today);
     if (push) {
       outgoingPush.push({
@@ -139,7 +208,8 @@ export async function runReminderJob({ secret, today, baseUrl, dryRun, onlyEmail
     capped: false,
     push: { sent: 0, failed: 0, removed: 0 },
     admin: { sent: 0, failed: 0 },
-    errors: [],
+    plan: planResult,
+    errors: [...planErrors],
   };
 
   // Admins: what's waiting on the review page. A failure here is logged, not fatal to riders' reminders.

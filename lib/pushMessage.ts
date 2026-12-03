@@ -1,3 +1,4 @@
+import type { PlanNoticeContent } from './planNotice';
 import { dailySubject, dueText } from './reminderEmail';
 import { allReminders, dailyReminderPath, reminderLines, type DailyReminders } from './reminders';
 import { storageDuration } from './storage';
@@ -64,4 +65,9 @@ export function testPush(): PushMessage {
     url: '/?view=more',
     tag: 'test',
   };
+}
+
+/** A plan notice (lib/planNotice.ts) as a push notification. */
+export function planNoticePush(content: PlanNoticeContent): PushMessage {
+  return { title: content.subject, body: content.pushBody, url: content.button.path, tag: 'plan' };
 }
