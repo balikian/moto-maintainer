@@ -56,8 +56,8 @@ export function withChanges(rider: ReminderRider, changes: PlanChanges, now: Dat
   const pausedAt = now.toISOString();
   return {
     ...rider,
-    free_bike_id: changes.freeBikeId ?? rider.free_bike_id,
-    free_bike_picked_by: changes.freeBikeId ? 'auto' : rider.free_bike_picked_by,
+    free_bike_id: changes.freeBikeId ?? (changes.clearAutoPick ? null : rider.free_bike_id),
+    free_bike_picked_by: changes.freeBikeId ? 'auto' : changes.clearAutoPick ? null : rider.free_bike_picked_by,
     bikes: rider.bikes.map((bike) => ({
       ...bike,
       tasks: [

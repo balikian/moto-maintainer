@@ -6,6 +6,7 @@ import { normalizeShop, SHOP_MAX_LENGTH } from './serviceVisits';
 import { cleanShop, type ShopFields } from './shops';
 import { cleanBikeSpecs, type BikeSpecs } from './specs';
 import { cleanBatteryType, type BatteryType } from './storage';
+import { taskSource, type TaskSource } from './plans';
 import { guessCategory, TASK_CATEGORIES, type TaskCategory } from './taskCategories';
 import type { JobKind } from './types';
 
@@ -343,4 +344,15 @@ export function taskIdsByName(tasks: { id: string; task_name: string }[]): Map<s
     if (!ids.has(key)) ids.set(key, task.id);
   }
   return ids;
+}
+
+/**
+ * Where an imported task came from. The file doesn't say, and couldn't be
+ * trusted to, so a task named like one in the model's manufacturer schedule
+ * counts as the schedule's (it pauses on Free, like any other), a starter
+ * task is known by name, and the rest are the rider's own.
+ */
+export function importedTaskSource(taskName: string, scheduleNames: Set<string>): TaskSource {
+  if (scheduleNames.has(taskName.trim().toLowerCase())) return 'schedule';
+  return taskSource({ task_name: taskName });
 }

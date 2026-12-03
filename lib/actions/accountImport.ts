@@ -1,10 +1,11 @@
 'use server';
 
 import { randomUUID } from 'node:crypto';
-import { jobForEachLog, parseAccountImportText, taskIdForLog, taskIdsByName, type ImportBike } from '../accountImport';
+import { importedTaskSource, jobForEachLog, parseAccountImportText, taskIdForLog, taskIdsByName, type ImportBike } from '../accountImport';
 import { todayIsoDate } from '../dates';
-import { loadRiderPlan } from '../planServer';
-import { ADD_BIKE_ERROR, canAddBike, taskSource } from '../plans';
+import { fetchModelSchedule } from '../modelData';
+import { loadRiderPlan, syncRiderPlan } from '../planServer';
+import { ADD_BIKE_ERROR, canAddBike } from '../plans';
 import { getSignedInClient } from '../supabase/server';
 import { SIGNED_OUT_ERROR, type ActionResult } from './result';
 
@@ -54,6 +55,9 @@ async function saveBike(supabase: SignedInClient, userId: string, bike: ImportBi
 
   let taskIds = new Map<string, string>();
   if (bike.tasks.length > 0) {
+    // The model's schedule tells its tasks apart from the rider's own. Without it (none, or it didn't load), names decide.
+    const schedule = await fetchModelSchedule(supabase, bike);
+    const scheduleNames = new Set((schedule.data?.model_schedule_tasks ?? []).map((task) => task.task_name.trim().toLowerCase()));
     const { data: tasks, error: taskError } = await supabase
       .from('maintenance_tasks')
       .insert(
@@ -68,8 +72,7 @@ async function saveBike(supabase: SignedInClient, userId: string, bike: ImportBi
           last_performed_date: task.lastPerformedDate,
           is_diy: task.isDiy,
           notes: task.notes,
-          // The file doesn't say where a task came from: the starter tasks are known by name, the rest count as the rider's.
-          source: taskSource({ task_name: task.taskName }),
+          source: importedTaskSource(task.taskName, scheduleNames),
         }))
       )
       .select('id,task_name');
@@ -165,6 +168,10 @@ export async function importAccountDataAction(
       return { error: `Couldn’t import the ${bike.year} ${bike.make} ${bike.model}, so nothing was added: ${result.error}` };
     }
   }
+
+  // On Free, an imported bike's manufacturer tasks pause and the starter tasks come in, as when Pro ends.
+  // If that fails, the import still stands: the dashboard makes the same switch when it reloads.
+  if (!rider.data.plan.pro) await syncRiderPlan(supabase, user.id);
 
   return { data: { bikeIds: added } };
 }

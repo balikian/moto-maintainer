@@ -73,7 +73,7 @@ export default async function UnsubscribePage({ searchParams }: { searchParams: 
                   Turn off
                 </button>
               </form>
-              <p className={`text-sm ${ui.muted}`}>You can turn them back on any time in More, in the app.</p>
+              <p className={`text-sm ${ui.muted}`}>You can turn them back on any time on the More tab in the SwingArm app.</p>
             </>
           ) : (
             <>

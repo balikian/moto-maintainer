@@ -21,6 +21,6 @@ export async function unsubscribeAction(token: string, kind: string): Promise<Ac
   const supabase = await createClient();
   const { data, error } = await supabase.rpc('unsubscribe_reminders', { token, kind });
   if (error) return { error: `Couldn't turn the emails off: ${error.message}` };
-  if (!data) return { error: 'This unsubscribe link isn’t valid any more. You can turn emails off in More, in the app.' };
+  if (!data) return { error: 'This unsubscribe link isn’t valid any more. You can turn emails off on the More tab in the SwingArm app.' };
   return {};
 }

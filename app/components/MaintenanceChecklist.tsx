@@ -157,10 +157,10 @@ export default function MaintenanceChecklist({
             <div className={ui.card}>
               <div className="space-y-3 px-4 py-4">
                 <div>
-                  <h3 className="text-base font-bold">When were these last done?</h3>
+                  <h3 className="text-base font-bold">{count === 1 ? 'When was this last done?' : 'When were these last done?'}</h3>
                   <p className="mt-1 text-sm text-muted">
-                    {count === 1 ? 'This task' : `These ${count} tasks`} won&apos;t come due until they have a start point. Log
-                    a past service, ticking everything done at that visit.{' '}
+                    {count === 1 ? 'This task won’t come due until it has a start point.' : `These ${count} tasks won’t come due until they have a start point.`}{' '}
+                    Log a past service, ticking everything done at that visit.{' '}
                     {boughtLabel
                       ? 'Don’t know? Count from when you bought the bike, or from today.'
                       : 'Don’t know? Start counting today. Bought it used? Add when you bought it (Garage, ⋯, Edit bike) to count from then.'}

@@ -252,13 +252,25 @@ describe('planProSwitch', () => {
       task('fan', 'Check radiator fan function', 'schedule', { paused_at: paused }),
       task('s-oil', 'Replace engine oil and filter', 'starter', { last_performed_mileage: 9100, last_performed_date: '2027-05-20' }),
       task('s-battery', 'Check battery and terminals', 'starter'),
+      task('s-chain', 'Clean, lube and adjust chain', 'starter', { last_performed_mileage: 9000, last_performed_date: '2027-05-01' }),
       task('mine', 'Wash and wax', 'custom'),
     ];
     const plan = planProSwitch(tasks);
     assert.deepEqual(plan.unpause, ['oil', 'fan']);
     assert.deepEqual(plan.baselines, [{ id: 'oil', last_performed_mileage: 9100, last_performed_date: '2027-05-20' }]);
-    // The battery check stood in for nothing here, so it stays.
-    assert.deepEqual(plan.remove, ['s-oil']);
+    // The oil change logged on Free moves to the manufacturer oil task.
+    assert.deepEqual(plan.relink, [{ from: 's-oil', to: 'oil' }]);
+    // The battery check stood in for nothing and was never used, so it goes; the chain task was used, so it stays.
+    assert.deepEqual(plan.remove, ['s-oil', 's-battery']);
+  });
+
+  it('moves a stand-in’s records to the first manufacturer task it stood in for', () => {
+    const tasks = [
+      task('oil', 'Change engine oil', 'schedule', { paused_at: paused }),
+      task('filter', 'Replace engine oil filter', 'schedule', { paused_at: paused }),
+      task('s-oil', 'Replace engine oil and filter', 'starter', { last_performed_mileage: 6000, last_performed_date: '2026-09-01' }),
+    ];
+    assert.deepEqual(planProSwitch(tasks).relink, [{ from: 's-oil', to: 'oil' }]);
   });
 
   it('keeps the manufacturer task’s own start point when it’s newer', () => {
@@ -270,7 +282,7 @@ describe('planProSwitch', () => {
   });
 
   it('does nothing without paused tasks', () => {
-    assert.deepEqual(planProSwitch([task('a', 'Change engine oil', 'schedule')]), { unpause: [], baselines: [], remove: [] });
+    assert.deepEqual(planProSwitch([task('a', 'Change engine oil', 'schedule')]), { unpause: [], baselines: [], relink: [], remove: [] });
   });
 });
 
@@ -305,6 +317,19 @@ describe('planChangesFor', () => {
     const switched = tasks.map((entry) => ({ ...entry, paused_at: '2027-04-01T00:00:00Z' }));
     const changes = planChangesFor({ plan: PRO, choice: { freeBikeId: 'norden', pickedBy: 'auto' }, activeBikeId: null, bikes, tasks: switched })!;
     assert.deepEqual(changes.unpause, ['oil', 'klx-oil']);
+  });
+
+  it('on Pro, forgets SwingArm’s pick so the next Free picks the bike open then', () => {
+    const changes = planChangesFor({ plan: PRO, choice: { freeBikeId: 'norden', pickedBy: 'auto' }, activeBikeId: 'klx', bikes, tasks })!;
+    assert.equal(changes.clearAutoPick, true);
+    assert.deepEqual(changes.unpause, []);
+    // Once forgotten, Free picks the open bike.
+    const next = planChangesFor({ plan: FREE, choice: { freeBikeId: null, pickedBy: null }, activeBikeId: 'klx', bikes, tasks })!;
+    assert.equal(next.freeBikeId, 'klx');
+  });
+
+  it('on Pro, keeps the rider’s own pick', () => {
+    assert.equal(planChangesFor({ plan: PRO, choice: { freeBikeId: 'norden', pickedBy: 'rider' }, activeBikeId: 'klx', bikes, tasks }), null);
   });
 });
 

@@ -19,11 +19,12 @@ export function planNoticeContent({ notice, bike, severalBikes, manufacturerTask
   if (notice.kind === 'ending') {
     const day = formatDisplayDate(notice.endsOn);
     const paragraphs = [
-      `Your SwingArm Pro ends on ${day}. To keep it, Pro is ${PRO_PRICE_MONTHLY} a month or ${PRO_PRICE_YEARLY} a year, from More in SwingArm. Or stay on the Free plan: nothing is deleted.`,
+      // The heading already says when Pro ends, so the first paragraph doesn't repeat it.
+      `To keep Pro, subscribe on the More tab in the SwingArm app: ${PRO_PRICE_MONTHLY} a month or ${PRO_PRICE_YEARLY} a year. Or stay on the Free plan, and nothing is deleted.`,
     ];
     if (severalBikes) {
       paragraphs.push(
-        `The Free plan tracks one bike. Pick yours in SwingArm (More, then Plan), or SwingArm will keep your ${name}. Your other bikes and their history stay, read-only.`
+        `The Free plan tracks one bike. Pick yours on the More tab, under Plan, or SwingArm will keep your ${name}. Your other bikes and their history stay, read-only.`
       );
     }
     if (manufacturerTasks) {
@@ -44,7 +45,7 @@ export function planNoticeContent({ notice, bike, severalBikes, manufacturerTask
   const paragraphs = [`Your SwingArm Pro ended on ${formatDisplayDate(notice.endedOn)}, so you’re on the Free plan. Nothing was deleted.`];
   if (severalBikes) {
     paragraphs.push(
-      `The Free plan tracks one bike, so reminders now cover your ${name}. Your other bikes and their history are still there, read-only. Want a different bike? You can change it once in SwingArm.`
+      `The Free plan tracks one bike, so reminders now cover your ${name}. Your other bikes and their history are still there, read-only. Want a different bike? You can change it once, on the More tab in the SwingArm app.`
     );
   }
   if (manufacturerTasks) {
@@ -52,7 +53,7 @@ export function planNoticeContent({ notice, bike, severalBikes, manufacturerTask
       `Your ${name} is back on the starter checklist, counting from your last services. Its manufacturer tasks are kept, and come back with Pro.`
     );
   }
-  paragraphs.push(`Pro is ${PRO_PRICE_MONTHLY} a month or ${PRO_PRICE_YEARLY} a year, from More in SwingArm.`);
+  paragraphs.push(`To get Pro back, subscribe on the More tab in the SwingArm app: ${PRO_PRICE_MONTHLY} a month or ${PRO_PRICE_YEARLY} a year.`);
   return {
     subject: severalBikes ? `SwingArm now tracks your ${bike.model}` : `Your ${bike.model} is on the starter checklist`,
     paragraphs,

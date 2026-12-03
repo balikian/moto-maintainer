@@ -1031,6 +1031,23 @@ for now.
 - **Built: step 1, the plans (2026-12-02, on develop; migration
   `20261202120000_plans.sql` on swingarm-test only).** Test plan:
   `docs/test-plans/free-and-pro.md`.
+  - **Tested 2026-12-02 on swingarm-test** (results:
+    `docs/test-plans/free-and-pro-results.md`): all 60 cases pass. Two
+    problems found outside the plan, to fix before the date goes on
+    production: X1, a second Pro ending keeps last time's automatic Free
+    pick instead of the open bike; X2, importing a data file brings the
+    manufacturer schedule onto Free (the download has no task `source`).
+    The owner items O1–O5 are still to do.
+  - **Fixed 2026-12-03** (migration `20261203120000_plan_changes_v2.sql`,
+    on swingarm-test): X1, back on Pro SwingArm forgets its own pick (a
+    rider's pick stays). X2, an imported task counts as the schedule's when
+    its name is in the model's schedule (the file isn't trusted to say),
+    and on Free the import then makes the Free switch. Also: records logged
+    on Free move to the manufacturer task when Pro comes back (no more
+    "One-off"), starter tasks the switch added and nobody used are removed
+    then, saving the Free pick on Pro says so, and the plan emails point to
+    "the More tab in the SwingArm app" without repeating the heading.
+    Retest: section 10 of the test plan.
   - Who has Pro (`planFor`, `lib/plans.ts`): founding riders; else an
     admin's grant (`pro_grants`, with an optional last day); else everyone
     until `plan_settings.free_limits_start_on`. No date (today's state)

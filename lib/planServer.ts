@@ -1,6 +1,17 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { todayIsoDate } from './dates';
-import { cleanPickedBy, freeBikeFor, isBikeWritable, planFor, READ_ONLY_BIKE_ERROR, type FreeBikeChoice, type Plan } from './plans';
+import {
+  cleanPickedBy,
+  freeBikeFor,
+  isBikeWritable,
+  planChangesFor,
+  planFor,
+  READ_ONLY_BIKE_ERROR,
+  type FreeBikeChoice,
+  type Plan,
+  type PlanChanges,
+  type PlanTask,
+} from './plans';
 
 // Server actions' view of the signed-in rider's plan (lib/plans.ts). Every
 // limit is checked here on the server, never only in the UI. Row-level
@@ -70,4 +81,47 @@ export async function rowWriteError(
 ): Promise<string | null> {
   const bikeId = await bikeIdOf(supabase, table, id);
   return bikeId ? bikeWriteError(supabase, userId, bikeId) : null;
+}
+
+/** The arguments apply_my_plan_changes and reminder_job_apply_plan_changes take, besides who. */
+export function planChangeArgs(changes: PlanChanges) {
+  return {
+    p_free_bike: changes.freeBikeId,
+    p_clear_auto_pick: changes.clearAutoPick,
+    p_pause: changes.pause,
+    p_unpause: changes.unpause,
+    p_baselines: changes.baselines,
+    p_add: changes.add,
+    p_relink: changes.relink,
+    p_remove: changes.remove,
+  };
+}
+
+/**
+ * Works out and makes the changes the rider's garage needs for their plan
+ * (lib/plans.ts planChangesFor). True if anything changed. For server
+ * actions: the dashboard's sync, picking the Free bike, and importing bikes.
+ */
+export async function syncRiderPlan(supabase: SupabaseClient, userId: string): Promise<{ data?: { changed: boolean }; error?: string }> {
+  const loaded = await loadRiderPlan(supabase, userId);
+  if ('error' in loaded) return { error: loaded.error };
+  const { plan, choice, activeBikeId, bikes } = loaded.data;
+
+  const tasks = await supabase
+    .from('maintenance_tasks')
+    .select('id,motorcycle_id,task_name,source,paused_at,last_performed_mileage,last_performed_date');
+  if (tasks.error) return { error: tasks.error.message };
+
+  const changes = planChangesFor({
+    plan,
+    choice,
+    activeBikeId,
+    bikes,
+    tasks: (tasks.data ?? []) as (PlanTask & { motorcycle_id: string })[],
+  });
+  if (!changes) return { data: { changed: false } };
+
+  const { error } = await supabase.rpc('apply_my_plan_changes', planChangeArgs(changes));
+  if (error) return { error: `Couldn’t update your checklist for your plan: ${error.message}` };
+  return { data: { changed: true } };
 }

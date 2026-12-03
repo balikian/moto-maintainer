@@ -6,6 +6,7 @@ import { toIsoDate } from './dates';
 import { planNoticeContent } from './planNotice';
 import { riderPlan, riderPlanChanges, riderPlanNotice, riderRemindedPart, withChanges } from './planReminders';
 import type { PlanChanges } from './plans';
+import { planChangeArgs } from './planServer';
 import {
   adminReviewEmail,
   dailyReminderEmail,
@@ -140,12 +141,7 @@ export async function runReminderJob({ secret, today, baseUrl, dryRun, onlyEmail
     const applied = await supabase.rpc('reminder_job_apply_plan_changes', {
       job_secret: secret,
       rider: rider.user_id,
-      p_free_bike: changes.freeBikeId,
-      p_pause: changes.pause,
-      p_unpause: changes.unpause,
-      p_baselines: changes.baselines,
-      p_add: changes.add,
-      p_remove: changes.remove,
+      ...planChangeArgs(changes),
     });
     if (applied.error) {
       planResult.failed += 1;

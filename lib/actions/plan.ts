@@ -2,53 +2,14 @@
 
 import { revalidatePath } from 'next/cache';
 import { isIsoDate } from '../dates';
-import { loadRiderPlan } from '../planServer';
-import { canChangeFreeBike, planChangesFor, type PlanChanges, type PlanTask } from '../plans';
+import { loadRiderPlan, syncRiderPlan } from '../planServer';
+import { canChangeFreeBike } from '../plans';
 import { getSignedInClient } from '../supabase/server';
 import { SIGNED_OUT_ERROR, type ActionResult } from './result';
 
 // The rider's plan (lib/plans.ts, supabase/migrations/20261202120000_plans.sql):
 // bringing their garage in line with it, and picking the bike Free keeps.
 // Admins: when Free's limits start, and Pro given by hand.
-
-type SignedInClient = Awaited<ReturnType<typeof getSignedInClient>>['supabase'];
-
-/** The arguments apply_my_plan_changes takes. */
-function changeArgs(changes: PlanChanges) {
-  return {
-    p_free_bike: changes.freeBikeId,
-    p_pause: changes.pause,
-    p_unpause: changes.unpause,
-    p_baselines: changes.baselines,
-    p_add: changes.add,
-    p_remove: changes.remove,
-  };
-}
-
-/** Works out and makes the changes the rider's garage needs for their plan. True if anything changed. */
-async function syncPlan(supabase: SignedInClient, userId: string): Promise<ActionResult<{ changed: boolean }>> {
-  const loaded = await loadRiderPlan(supabase, userId);
-  if ('error' in loaded) return loaded;
-  const { plan, choice, activeBikeId, bikes } = loaded.data;
-
-  const tasks = await supabase
-    .from('maintenance_tasks')
-    .select('id,motorcycle_id,task_name,source,paused_at,last_performed_mileage,last_performed_date');
-  if (tasks.error) return { error: tasks.error.message };
-
-  const changes = planChangesFor({
-    plan,
-    choice,
-    activeBikeId,
-    bikes,
-    tasks: (tasks.data ?? []) as (PlanTask & { motorcycle_id: string })[],
-  });
-  if (!changes) return { data: { changed: false } };
-
-  const { error } = await supabase.rpc('apply_my_plan_changes', changeArgs(changes));
-  if (error) return { error: `Couldn’t update your checklist for your plan: ${error.message}` };
-  return { data: { changed: true } };
-}
 
 /**
  * Brings the rider's garage in line with their plan: on Free, saves
@@ -59,7 +20,7 @@ async function syncPlan(supabase: SignedInClient, userId: string): Promise<Actio
 export async function syncPlanAction(): Promise<ActionResult<{ changed: boolean }>> {
   const { supabase, user } = await getSignedInClient();
   if (!user) return { error: SIGNED_OUT_ERROR };
-  return syncPlan(supabase, user.id);
+  return syncRiderPlan(supabase, user.id);
 }
 
 /**
@@ -85,7 +46,7 @@ export async function chooseFreeBikeAction(bikeId: string): Promise<ActionResult
   if (error) return { error: error.message };
 
   if (!plan.pro) {
-    const synced = await syncPlan(supabase, user.id);
+    const synced = await syncRiderPlan(supabase, user.id);
     if (synced.error) return { error: synced.error };
   }
   return {};

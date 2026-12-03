@@ -271,41 +271,55 @@ export function planFreeSwitch(tasks: PlanTask[]): FreeSwitch {
   return { pause: schedule.map((task) => task.id), add };
 }
 
-/** Bringing a bike back to Pro: tasks to unpause, newer start points they take, and starter tasks to remove. */
-export type ProSwitch = { unpause: string[]; baselines: ({ id: string } & TaskBaseline)[]; remove: string[] };
+/** Moves a removed starter task's service records to the manufacturer task it stood in for. */
+export type Relink = { from: string; to: string };
+
+/** Bringing a bike back to Pro: tasks to unpause, newer start points they take, records to move, and starter tasks to remove. */
+export type ProSwitch = { unpause: string[]; baselines: ({ id: string } & TaskBaseline)[]; relink: Relink[]; remove: string[] };
 
 /**
  * Brings a bike's checklist back to Pro: its paused manufacturer tasks come
  * back, each taking a newer start point from the starter tasks that stood in
  * for it (service logged while on Free), and those starter tasks are removed.
- * Their service records stay in History. Starter tasks that stood in for
- * nothing stay.
+ * Their service records move to the first manufacturer task each stood in
+ * for, so History keeps them as that task's service. Starter tasks that stood
+ * in for nothing are removed too if they have no start point (the switch to
+ * Free added them and they were never used); used ones stay.
  */
 export function planProSwitch(tasks: PlanTask[]): ProSwitch {
   const paused = tasks.filter(isPaused);
-  if (paused.length === 0) return { unpause: [], baselines: [], remove: [] };
+  if (paused.length === 0) return { unpause: [], baselines: [], relink: [], remove: [] };
 
   const starters = tasks.filter((task) => !isPaused(task) && taskSource(task) === 'starter');
   const baselines: ProSwitch['baselines'] = [];
-  const covering = new Set<string>();
+  const covering = new Map<string, string>();
   for (const task of paused) {
     const standIns = starters.filter((starter) => starterMatches(starter.task_name, task.task_name));
-    for (const starter of standIns) covering.add(starter.id);
+    for (const starter of standIns) if (!covering.has(starter.id)) covering.set(starter.id, task.id);
     const own = baselineOf(task);
     const best = standIns.reduce<TaskBaseline>((current, starter) => newer(current, baselineOf(starter)), own);
     if (best !== own) baselines.push({ id: task.id, ...best });
   }
-  return { unpause: paused.map((task) => task.id), baselines, remove: [...covering] };
+  const unused = starters.filter((starter) => !covering.has(starter.id) && !hasStartPoint(baselineOf(starter)));
+  return {
+    unpause: paused.map((task) => task.id),
+    baselines,
+    relink: [...covering].map(([from, to]) => ({ from, to })),
+    remove: [...covering.keys(), ...unused.map((starter) => starter.id)],
+  };
 }
 
 /** Everything one rider's checklists and Free pick need to match their plan, for `apply_plan_changes`. */
 export type PlanChanges = {
   /** Saves SwingArm's pick for Free (picked by 'auto'); null leaves the profile as it is. */
   freeBikeId: string | null;
+  /** Back on Pro: forget SwingArm's pick, so the next time Pro ends it picks the bike open then. A rider's own pick stays. */
+  clearAutoPick: boolean;
   pause: string[];
   unpause: string[];
   baselines: ({ id: string } & TaskBaseline)[];
   add: (StarterAddition & { motorcycle_id: string })[];
+  relink: Relink[];
   remove: string[];
 };
 
@@ -325,14 +339,16 @@ export type PlanRider = {
  * are: read-only, not reminded). Pro: every bike with paused tasks switches back.
  */
 export function planChangesFor({ plan, choice, activeBikeId, bikes, tasks }: PlanRider): PlanChanges | null {
-  const changes: PlanChanges = { freeBikeId: null, pause: [], unpause: [], baselines: [], add: [], remove: [] };
+  const changes: PlanChanges = { freeBikeId: null, clearAutoPick: false, pause: [], unpause: [], baselines: [], add: [], relink: [], remove: [] };
   const tasksOf = (bikeId: string) => tasks.filter((task) => task.motorcycle_id === bikeId);
 
   if (plan.pro) {
+    changes.clearAutoPick = choice.pickedBy === 'auto';
     for (const bike of bikes) {
       const back = planProSwitch(tasksOf(bike.id));
       changes.unpause.push(...back.unpause);
       changes.baselines.push(...back.baselines);
+      changes.relink.push(...back.relink);
       changes.remove.push(...back.remove);
     }
   } else {
@@ -345,7 +361,10 @@ export function planChangesFor({ plan, choice, activeBikeId, bikes, tasks }: Pla
     }
   }
 
-  const empty = !changes.freeBikeId && [changes.pause, changes.unpause, changes.baselines, changes.add, changes.remove].every((list) => list.length === 0);
+  const empty =
+    !changes.freeBikeId &&
+    !changes.clearAutoPick &&
+    [changes.pause, changes.unpause, changes.baselines, changes.add, changes.relink, changes.remove].every((list) => list.length === 0);
   return empty ? null : changes;
 }
 

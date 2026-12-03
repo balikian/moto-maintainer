@@ -38,14 +38,17 @@ function FreeBikePicker({
   const [selected, setSelected] = useState(currentId ?? bikes[0]?.id ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
   const bike = bikes.find((entry) => entry.id === selected);
 
   const save = async () => {
     setSaving(true);
     setError(null);
+    setSaved(false);
     const result = await onChoose(selected);
     setSaving(false);
     if (result) setError(result);
+    else setSaved(true);
   };
 
   const label = selected === currentId ? `Keep my ${bike?.model ?? 'bike'}` : `Track my ${bike?.model ?? 'bike'}`;
@@ -55,7 +58,15 @@ function FreeBikePicker({
         <label htmlFor={selectId} className="sr-only">
           The bike the Free plan keeps
         </label>
-        <select id={selectId} value={selected} onChange={(event) => setSelected(event.target.value)} className={`${ui.input} w-auto min-w-0 flex-1 py-2`}>
+        <select
+          id={selectId}
+          value={selected}
+          onChange={(event) => {
+            setSelected(event.target.value);
+            setSaved(false);
+          }}
+          className={`${ui.input} w-auto min-w-0 flex-1 py-2`}
+        >
           {bikes.map((entry) => (
             <option key={entry.id} value={entry.id}>
               {bikeName(entry)}
@@ -81,6 +92,7 @@ function FreeBikePicker({
         )}
       </div>
       {error && <p className={ui.errorBox}>{error}</p>}
+      {saved && !locks && <p className="text-sm font-semibold text-good">Saved. When Pro ends, SwingArm keeps your {bike?.model ?? 'bike'}.</p>}
     </div>
   );
 }

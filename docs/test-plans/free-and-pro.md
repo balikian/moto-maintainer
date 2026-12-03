@@ -221,6 +221,21 @@ a tab while the rider has Pro (a grant for good), remove the grant in admin
 Admin: clear the date and remove any grants you added. Tell the owner which
 test accounts you changed. Stop the dev server if you started it.
 
+## 10. Retest after the fixes (2026-12-03)
+
+The fixes for the first run's results (`free-and-pro-results.md`): migration
+`20261203120000_plan_changes_v2.sql`, on swingarm-test. Add the results to
+the same file, under a new heading.
+
+| ID | Steps | Expected |
+|---|---|---|
+| X1 | Repeat the first run's X1 steps on Rider B: Free with two bikes and SwingArm's pick; give Pro for good; reload and open the other bike; remove the grant; reload. | The card names the bike open last. The profile's pick is cleared while on Pro (`free_bike_picked_by` null), unless the rider picked. |
+| X1b | Rider A (the rider's own pick): give Pro, then remove it. | The rider's pick is kept; no card. |
+| X2 | Rider B on Free with no bikes: import Bike S from a file whose bike had the schedule applied. | The schedule's tasks come in paused, the starter tasks are added, the "Pro adds them" card shows, and custom tasks are only the file's own custom ones. On Pro, the same import gives the schedule's tasks source `schedule`. |
+| X3 | Repeat R1–R2 (Free, log the starter oil task, back to Pro). | The record logged on Free shows under the manufacturer oil task, not "One-off". "Check battery and terminals" (added on Free, never used) is gone, so nothing new sits in "When were these last done?". |
+| X4 | Pro, More → Plan: Save a pick. | "Saved. When Pro ends, SwingArm keeps your …". |
+| X5 | Job dry run and real run for a rider with Pro ending (E2, E4), and one after it ends (J1–J2). | Emails: no paragraph repeats the heading; they point to "the More tab in the SwingArm app". |
+
 ## Owner items (not for the agent)
 
 These need eyes on the layout, a phone, or a real inbox.

@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import { buildAccountExport } from './accountExport';
 import {
   findDuplicateBikes,
+  importedTaskSource,
   jobForEachLog,
   IMPORT_LIMITS,
   parseAccountImport,
@@ -328,5 +329,19 @@ describe('jobForEachLog', () => {
       ),
       [0, null, 2, null, null]
     );
+  });
+});
+
+describe('importedTaskSource', () => {
+  const schedule = new Set(['change engine oil and filter', 'check valve clearance']);
+
+  it('counts tasks named like the model’s schedule as the schedule’s', () => {
+    assert.equal(importedTaskSource('Change Engine Oil and Filter ', schedule), 'schedule');
+  });
+
+  it('knows starter tasks by name, and the rest are the rider’s', () => {
+    assert.equal(importedTaskSource('Check battery and terminals', schedule), 'starter');
+    assert.equal(importedTaskSource('Wash and wax', schedule), 'custom');
+    assert.equal(importedTaskSource('Check valve clearance', new Set()), 'starter');
   });
 });
