@@ -1053,6 +1053,22 @@ for now.
   - **Before setting the date on production:** subscribing has to work,
     since the "Pro ends" email tells riders to keep Pro from More. About
     Pro says "Subscribing opens soon" until then.
+- **Where it stands (2026-12-02):** a testing agent is running
+  `docs/test-plans/free-and-pro.md` on the test database (results go in
+  `docs/test-plans/free-and-pro-results.md`); the owner has the short
+  version, `free-and-pro-owner.md`. After testing: fix what it finds, then
+  release step 1 (production migration first) with no date set, so nothing
+  changes for riders yet.
+- **Next: store and payment paperwork**, starting 2026-12-03 or 04, one
+  step at a time with Claude:
+  - Apple: Paid Apps agreement, banking and tax forms in App Store
+    Connect; then a subscription group with monthly and yearly and the
+    14-day trial as an introductory offer.
+  - Google Play: payments profile; the same two subscriptions.
+  - Stripe: account for the web, business details and bank account.
+  - Then the build: subscriptions table, Stripe checkout, in-app purchase
+    in the apps (RevenueCat to tie them together), all before Feb 23,
+    2027 if the date is March 1.
 - Technical: an `entitlements`/`subscriptions` table checked by server actions
   (never only in the UI). Payments: **Stripe** on the web. Apps sold through
   the App Store/Play must use their in-app purchase for digital subscriptions;
