@@ -1024,7 +1024,10 @@ for now.
   waiting on the owner: everyone keeps Pro until a fixed date, April 1,
   2027 (about 3 months after a January wave 2), set in admin as the Free
   plan's start. A date everyone shares is simpler to announce than "3
-  months from sign-up".
+  months from sign-up". Owner's leaning (2026-12-02): **March 1, 2027**,
+  to catch spring riders; January sign-ups get 2 months free. Needs
+  payments working (Stripe, both stores' subscriptions approved) before
+  Feb 23, when the "Pro ends" notices go out.
 - **Built: step 1, the plans (2026-12-02, on develop; migration
   `20261202120000_plans.sql` on swingarm-test only).** Test plan:
   `docs/test-plans/free-and-pro.md`.
