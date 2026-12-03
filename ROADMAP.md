@@ -1048,6 +1048,10 @@ for now.
     then, saving the Free pick on Pro says so, and the plan emails point to
     "the More tab in the SwingArm app" without repeating the heading.
     Retest: section 10 of the test plan.
+  - **Retested 2026-12-03 on swingarm-test:** all six section 10 cases
+    pass (results in the same file). Notes, none blocking: a moved record
+    keeps the starter task's name in History; an import on Free keeps all
+    the file's custom tasks, even past 5.
   - Who has Pro (`planFor`, `lib/plans.ts`): founding riders; else an
     admin's grant (`pro_grants`, with an optional last day); else everyone
     until `plan_settings.free_limits_start_on`. No date (today's state)
@@ -1070,12 +1074,12 @@ for now.
   - **Before setting the date on production:** subscribing has to work,
     since the "Pro ends" email tells riders to keep Pro from More. About
     Pro says "Subscribing opens soon" until then.
-- **Where it stands (2026-12-02):** a testing agent is running
-  `docs/test-plans/free-and-pro.md` on the test database (results go in
-  `docs/test-plans/free-and-pro-results.md`); the owner has the short
-  version, `free-and-pro-owner.md`. After testing: fix what it finds, then
-  release step 1 (production migration first) with no date set, so nothing
-  changes for riders yet.
+- **Where it stands (2026-12-03):** tested, fixed and retested on the
+  test database; the owner confirmed the retest passed. Next: release step 1
+  with no date set, so nothing changes for riders yet: the two migrations
+  (`20261202120000_plans.sql`, `20261203120000_plan_changes_v2.sql`) on
+  production first, then merge to `main`. Owner items O1–O5
+  (`free-and-pro-owner.md`) can follow on production or test.
 - **Next: store and payment paperwork**, starting 2026-12-03 or 04, one
   step at a time with Claude:
   - Apple: Paid Apps agreement, banking and tax forms in App Store

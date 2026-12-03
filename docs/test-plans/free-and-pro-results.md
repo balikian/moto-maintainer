@@ -256,3 +256,58 @@ removed in admin, and the tab was used without reloading.
   problem), plus a test shop and a test repair.
 - **Admin:** unchanged, apart from the date and grants, which were set and then
   cleared.
+
+## Retest after the fixes (section 10)
+
+Run on **Dec 3, 2026** (Pacific), about 09:45 to 10:30, against swingarm-test
+from a local dev server on port 3001, code at `faffec6`, with migration
+`20261203120000_plan_changes_v2.sql` on swingarm-test. Same accounts, browser
+and job calls as the first run. Before starting, `npm test` (423 tests),
+`npx tsc --noEmit` and `npx eslint .` all passed.
+
+**Bottom line:** all six retest cases pass. The first run's X1 and X2 are
+fixed, and so are three of its smaller notes (the leftover battery task, the
+"One-off" record and the one-task wording). Two small notes follow the table.
+
+| ID | Result | Notes |
+|---|---|---|
+| X1 | Pass | Rider B, two bikes: the Norden 901 (imported) and an SV650. On Free with the Norden open, SwingArm picked it (`free_bike_picked_by` `auto`). Gave Pro for good and reloaded: the pick was cleared (`free_bike_id` and `free_bike_picked_by` both null). Opened the SV650, removed the grant, reloaded: "SwingArm now tracks your SV650", "…so SwingArm picked your 2021 Suzuki SV650", and the pick is `auto` on the SV650. The first run named the old pick here. |
+| X1b | Pass | Rider A's own pick (A1, `rider`) was kept through the job's switch to Free, a grant for good, and the grant's removal. No card after either reload, and More → Plan reads "Your 2025 Husqvarna Norden 901. Your other bikes stay, read-only; Pro tracks every bike." with no picker. |
+| X2 | Pass | Free: Rider B, with no bikes, imported A1 from Rider A's file. Result: 39 manufacturer tasks, all with source `schedule` and paused; 12 starter tasks added; 6 custom tasks (the file's own; the first run gave 42). Tasks shows "Husqvarna's schedule for the Norden 901 has 39 tasks. Pro adds them to your checklist." The starter oil task took the file's start point (Nov 29, 4,900 mi). Pro: after removing that bike, the same import gave 39 `schedule` tasks, none paused, plus the 6 custom ones, and no starter tasks or card. |
+| X3 | Pass | Rider A: the job switched A1 to Free, and the starter oil task was logged in the app (Dec 3, 5,200 mi). With Rider A's tabs closed, a grant for good; the dry run and the real run each had `plan.switched` 1, no errors. The record now points at the manufacturer oil task (shown as "Routine" in History), and that task counts from Dec 3, 5,200 mi. Every starter task left A1, including "Check battery and terminals", so A1 is 39 manufacturer tasks plus 6 custom, all "All good", with no "When were these last done?" section. (The words still appear in the Getting started tips.) |
+| X4 | Pass | Rider A on Pro, More → Plan: Save showed "Saved. When Pro ends, SwingArm keeps your CB500X.", then "…keeps your Norden 901." after picking A1 again. The message goes away when the selection changes. |
+| X5 | Pass | **Pro ends** (date Dec 6): the dry run listed "Your SwingArm Pro ends on Dec 5, 2026"; the real run sent it, and the next dry run had nothing. Body: "To keep Pro, subscribe on the More tab in the SwingArm app: $3.99 a month or $29.99 a year. Or stay on the Free plan, and nothing is deleted." and "Pick yours on the More tab, under Plan, …". **Pro has ended** (date Dec 3, Rider A's tabs closed): the dry run had `plan.switched` 1 and "SwingArm now tracks your Norden 901"; the real run had switched 1, sent 1 and no errors, and the next dry run had nothing. Body: "Your SwingArm Pro ended on Dec 2, 2026, so you're on the Free plan…", "You can change it once, on the More tab in the SwingArm app." and "To get Pro back, subscribe on the More tab in the SwingArm app: …". In neither email does the first paragraph repeat the heading. |
+
+**Also confirmed:** with one task waiting for a start point, the card reads
+"When was this last done?" and "This task won't come due until it has a start
+point."
+
+**Notes:**
+
+- **X3, the record's name:** the moved record keeps the name it was logged
+  under, so History lists "Replace engine oil and filter" (the starter task's
+  name), shown as "Routine", not the manufacturer task's longer name. It is
+  linked to the manufacturer task. If "shows under the manufacturer oil task"
+  meant its name too, this would need a change.
+- **X3, a record from the first run:** the Dec 2 oil change logged on Free in
+  the first run still shows as "One-off". The fix moves records only when Pro
+  comes back from now on, and doesn't repair ones already left without a task.
+  This only affects test data, since the date has never been set on
+  production.
+- **X2, custom tasks over the limit:** an import on Free keeps all the file's
+  custom tasks, here 6, one over Free's 5. That is the same as when Pro ends
+  (J4 keeps all 6), and the 6th can't be added by hand. It's noted in case the
+  limit should apply to imports.
+
+**Clean up:** date cleared and no grants left. Both riders' tabs were
+reloaded on Pro, and dry runs for Rider A and Rider B show nothing pending.
+The dev server was stopped and the saved browser sessions were deleted.
+
+**Test accounts now on swingarm-test:**
+- **Rider A:** three bikes as before. A1 has its manufacturer checklist and 6
+  custom tasks (the leftover battery task is gone) and one more oil change
+  (Dec 3). Free pick: A1 (the rider's). Two more plan emails were sent (Pro
+  ends on Dec 5; now tracks your Norden 901).
+- **Rider B:** the first run's imported Norden (with the X2 problem) was
+  removed. Rider B now has a Norden 901 imported on Pro (39 manufacturer tasks
+  and 6 custom) and a 2021 Suzuki SV650 with starter tasks. No saved pick.
