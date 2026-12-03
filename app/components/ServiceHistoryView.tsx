@@ -23,6 +23,11 @@ type ServiceHistoryViewProps = {
   /** Resolves to an error message, or null on success. */
   onDeleteLog: (log: ServiceLog) => Promise<string | null>;
   onShare: () => void;
+  /** Share, Print and Spending are Pro; on Free they open About Pro. */
+  pro: boolean;
+  onPro: (reason: 'share' | 'print' | 'spending') => void;
+  /** A read-only bike on Free: its records show but can't be added or deleted. */
+  readOnly: boolean;
 };
 
 const currencyFormatter = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
@@ -35,7 +40,19 @@ const TYPE_TONE: Record<ServiceType, string> = {
   'One-off': 'bg-raised text-muted',
 };
 
-export default function ServiceHistoryView({ bike, logs, tasks, loading, unitSystem, onAddLog, onDeleteLog, onShare }: ServiceHistoryViewProps) {
+export default function ServiceHistoryView({
+  bike,
+  logs,
+  tasks,
+  loading,
+  unitSystem,
+  onAddLog,
+  onDeleteLog,
+  onShare,
+  pro,
+  onPro,
+  readOnly,
+}: ServiceHistoryViewProps) {
   const [deletingLogId, setDeletingLogId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -61,24 +78,37 @@ export default function ServiceHistoryView({ bike, logs, tasks, loading, unitSys
           )}
         </div>
         <div className="flex shrink-0 gap-2">
-          <button type="button" onClick={onShare} className={ui.chipButton}>
+          <button type="button" onClick={pro ? onShare : () => onPro('share')} className={ui.chipButton}>
             <Link2 size={15} />
             Share
           </button>
-          <ExportMenu bike={bike} logs={logs} unitSystem={unitSystem} />
+          <ExportMenu bike={bike} logs={logs} unitSystem={unitSystem} onPrintNeedsPro={pro ? null : () => onPro('print')} />
         </div>
       </div>
 
       <div>
-        {!loading && logs.length > 0 && <SpendSummary logs={logs} tasks={tasks} />}
+        {!loading && logs.length > 0 &&
+          (pro ? (
+            <SpendSummary logs={logs} tasks={tasks} />
+          ) : (
+            <button type="button" onClick={() => onPro('spending')} className={`${ui.card} mb-3 flex w-full items-center justify-between gap-3 p-4 text-left`}>
+              <span className={ui.subTitle}>Spending</span>
+              <span className="text-sm font-bold text-accent">Pro shows what this bike has cost</span>
+            </button>
+          ))}
         {loading ? (
           <div className={ui.emptyState}>Loading service history…</div>
         ) : logs.length === 0 ? (
           <div className={ui.emptyState}>
-            No service logged for this bike yet.{' '}
-            <button type="button" onClick={onAddLog} className="font-bold text-accent hover:underline">
-              Log a service
-            </button>
+            No service logged for this bike yet.
+            {!readOnly && (
+              <>
+                {' '}
+                <button type="button" onClick={onAddLog} className="font-bold text-accent hover:underline">
+                  Log a service
+                </button>
+              </>
+            )}
           </div>
         ) : (
           <div className="space-y-3">
@@ -105,6 +135,7 @@ export default function ServiceHistoryView({ bike, logs, tasks, loading, unitSys
                         <span className="text-base font-bold leading-snug">{log.task_name}</span>
                         <span className={`${ui.tag} ${TYPE_TONE[serviceType(log)]}`}>{serviceType(log)}</span>
                       </span>
+                      {!readOnly && (
                       <ConfirmPopover
                         message={
                           log.job_id
@@ -128,6 +159,7 @@ export default function ServiceHistoryView({ bike, logs, tasks, loading, unitSys
                           </button>
                         )}
                       </ConfirmPopover>
+                      )}
                     </li>
                   ))}
                 </ul>

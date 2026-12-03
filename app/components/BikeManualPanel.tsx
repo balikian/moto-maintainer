@@ -28,6 +28,9 @@ type BikeManualPanelProps = {
   /** Called after the bike's checklist changed, so the page can reload its tasks. */
   onTasksChanged: () => void;
   onClose: () => void;
+  /** Applying a manufacturer schedule is Pro; on Free its button opens About Pro (`onPro`). */
+  pro: boolean;
+  onPro: () => void;
 };
 
 const linkButtonClass =
@@ -37,7 +40,17 @@ function yearsLabel(entry: Pick<ModelEntry, 'year_from' | 'year_to'>): string {
   return entry.year_from === entry.year_to ? String(entry.year_from) : `${entry.year_from}–${entry.year_to}`;
 }
 
-export default function BikeManualPanel({ supabase, bike, currentUserId, isAdmin, customModels, onTasksChanged, onClose }: BikeManualPanelProps) {
+export default function BikeManualPanel({
+  supabase,
+  bike,
+  currentUserId,
+  isAdmin,
+  customModels,
+  onTasksChanged,
+  onClose,
+  pro,
+  onPro,
+}: BikeManualPanelProps) {
   const lookupKey = `${bike.id}|${bike.year}|${bike.make}|${bike.model}`;
   const manuals = useSupabaseQuery<BikeManual[]>(lookupKey, () => fetchManuals(supabase, bike));
   const schedule = useSupabaseQuery<ModelSchedule | null>(lookupKey, () => fetchModelSchedule(supabase, bike));
@@ -228,18 +241,24 @@ export default function BikeManualPanel({ supabase, bike, currentUserId, isAdmin
                 Waiting for review
               </span>
             )}
-            <ConfirmPopover
-              message="Update your checklist from this schedule? Matching tasks get its intervals and missing ones are added. Starter tasks it replaces are removed unless you logged service for them. Tasks you added yourself are kept."
-              confirmLabel="Update checklist"
-              align="left"
-              onConfirm={() => void handleApplySchedule()}
-            >
-              {(open, popoverProps) => (
-                <button type="button" onClick={open} {...popoverProps} disabled={applying} className={linkButtonClass}>
-                  {applying ? 'Updating…' : 'Apply to my checklist'}
-                </button>
-              )}
-            </ConfirmPopover>
+            {pro ? (
+              <ConfirmPopover
+                message="Update your checklist from this schedule? Matching tasks get its intervals and missing ones are added. Starter tasks it replaces are removed unless you logged service for them. Tasks you added yourself are kept."
+                confirmLabel="Update checklist"
+                align="left"
+                onConfirm={() => void handleApplySchedule()}
+              >
+                {(open, popoverProps) => (
+                  <button type="button" onClick={open} {...popoverProps} disabled={applying} className={linkButtonClass}>
+                    {applying ? 'Updating…' : 'Apply to my checklist'}
+                  </button>
+                )}
+              </ConfirmPopover>
+            ) : (
+              <button type="button" onClick={onPro} className={linkButtonClass}>
+                Pro adds it to your checklist
+              </button>
+            )}
             {isAdmin && (
               <button type="button" onClick={() => setImportOpen(true)} className={`text-xs font-semibold ${ui.muted} hover:text-fg`}>
                 Import from manual

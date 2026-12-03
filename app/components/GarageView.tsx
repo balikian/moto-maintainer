@@ -34,6 +34,8 @@ type GarageViewProps = {
   onAddShop: () => void;
   onEditShop: (shop: Shop) => void;
   onRemoveShop: (shop: Shop) => void;
+  /** Bikes that are read-only on the Free plan (all but the one it keeps). */
+  readOnlyBikeIds: Set<string>;
 };
 
 const SUMMARY: { status: TaskStatus; label: string; color: string }[] = [
@@ -192,6 +194,7 @@ export default function GarageView({
   onAddShop,
   onEditShop,
   onRemoveShop,
+  readOnlyBikeIds,
 }: GarageViewProps) {
   return (
     <div className="space-y-3">
@@ -230,6 +233,9 @@ export default function GarageView({
                       <span className="mt-0.5 flex items-center gap-1.5 text-sm font-bold text-info">
                         <Warehouse size={15} aria-hidden="true" /> In storage since {formatDisplayDate(bike.stored_on)}
                       </span>
+                    )}
+                    {readOnlyBikeIds.has(bike.id) && (
+                      <span className="mt-0.5 block text-sm font-bold text-muted">Read-only on the Free plan</span>
                     )}
                   </button>
                   <BikeMenu

@@ -9,7 +9,9 @@ import { turnOffPushOnThisDevice, usePush, type PushStatus } from '../hooks/useP
 import { useStoredToggle } from '../hooks/useStoredToggle';
 import { logout } from '@/lib/actions/auth';
 import { storeReviewLink } from '@/lib/feedbackNote';
+import type { FreeBikeChoice, Plan } from '@/lib/plans';
 import type { Motorcycle, PushPreferences, ReminderPreferences, Theme, UnitSystem } from '@/lib/types';
+import { PlanGroupContent, planSummary } from './PlanCards';
 import Avatar from './Avatar';
 import CountBadge from './CountBadge';
 import DeleteAccountModal from './DeleteAccountModal';
@@ -43,6 +45,13 @@ type MoreViewProps = {
   onChangePush: (push: PushPreferences) => void;
   /** After Import a backup adds bikes. */
   onImported: (bikeIds: string[]) => void;
+  /** The rider's plan (lib/plans.ts) and the bike Free keeps. */
+  plan: Plan;
+  freeBikeChoice: FreeBikeChoice;
+  freeBikeId: string | null;
+  /** Saves the bike Free keeps; resolves to an error message, or null. */
+  onChooseFreeBike: (bikeId: string) => Promise<string | null>;
+  onOpenPro: () => void;
 };
 
 const REMINDER_OPTIONS: { key: keyof ReminderPreferences; label: string; detail: string }[] = [
@@ -368,6 +377,11 @@ export default function MoreView({
   onChangeReminders,
   onChangePush,
   onImported,
+  plan,
+  freeBikeChoice,
+  freeBikeId,
+  onChooseFreeBike,
+  onOpenPro,
 }: MoreViewProps) {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
@@ -395,6 +409,17 @@ export default function MoreView({
           </p>
         )}
       </div>
+
+      <Group id="plan" title="Plan" summary={planSummary(plan)}>
+        <PlanGroupContent
+          plan={plan}
+          choice={freeBikeChoice}
+          bikes={bikes}
+          freeBikeId={freeBikeId}
+          onChoose={onChooseFreeBike}
+          onOpenPro={onOpenPro}
+        />
+      </Group>
 
       <Group
         id="preferences"

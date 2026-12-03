@@ -76,6 +76,6 @@ export function usePreferences(supabase: SupabaseClient, userId: string | null, 
     if (result.error) onError(result.error);
   };
 
-  // The whole row too, for things kept on it that aren't settings (the feedback note).
-  return { preferences, updatePreferences: update, loading: profile.loading, profile: profile.data ?? null };
+  // The whole row too, for things kept on it that aren't settings (the feedback note, the bike Free keeps).
+  return { preferences, updatePreferences: update, loading: profile.loading, profile: profile.data ?? null, reloadProfile: profile.reload };
 }

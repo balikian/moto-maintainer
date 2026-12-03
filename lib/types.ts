@@ -106,6 +106,10 @@ export interface MaintenanceTask {
   /** Null on older rows; see taskCategory() in lib/taskCategories.ts. */
   category?: TaskCategory | null;
   notes?: string | null;
+  /** starter, schedule or custom; read through taskSource() in lib/plans.ts. */
+  source?: string | null;
+  /** Set while a manufacturer task is paused on the Free plan: hidden and never reminded. */
+  paused_at?: string | null;
   created_at?: string;
 }
 

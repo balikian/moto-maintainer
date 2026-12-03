@@ -12,6 +12,7 @@ import { deploymentSiteUrl } from '@/lib/site';
 import AddScheduleForm from './AddScheduleForm';
 import FoundingRidersAdmin, { type AdminFoundingRider, type AdminInvite } from './FoundingRidersAdmin';
 import ImportScheduleButton from './ImportScheduleButton';
+import PlanAdmin, { type AdminProGrant } from './PlanAdmin';
 
 type PendingCustomModel = { id: string; make: string; model: string; created_at: string };
 
@@ -34,14 +35,18 @@ export default async function AdminPage() {
   const { data: isAdmin } = await supabase.rpc('is_app_admin');
   if (!isAdmin) notFound();
 
-  const [manualsResult, schedulesResult, customModelsResult, approvedModelsResult, invitesResult, foundingResult] = await Promise.all([
+  const [manualsResult, schedulesResult, customModelsResult, approvedModelsResult, invitesResult, foundingResult, planResult, grantsResult] = await Promise.all([
     supabase.from('bike_manuals').select('*').neq('status', 'rejected').order('created_at', { ascending: true }),
     supabase.from('model_schedules').select('id,make,model,year_from,year_to,status,submitted_by,created_at'),
     supabase.from('custom_models').select('*').eq('status', 'pending').order('created_at', { ascending: true }),
     supabase.from('custom_models').select('make,model').eq('status', 'approved'),
     supabase.from('invites').select('code,note,active,created_at').order('created_at', { ascending: false }),
     supabase.rpc('admin_founding_riders'),
+    supabase.from('plan_settings').select('free_limits_start_on').maybeSingle(),
+    supabase.rpc('admin_pro_grants'),
   ]);
+  const freeLimitsStartOn = (planResult.data?.free_limits_start_on as string | null | undefined) ?? null;
+  const proGrants = (grantsResult.data ?? []) as AdminProGrant[];
   // Before the founding riders migration has been run, this section just stays empty.
   const invites = (invitesResult.data ?? []) as AdminInvite[];
   const foundingRiders = (foundingResult.data ?? []) as AdminFoundingRider[];
@@ -73,6 +78,11 @@ export default async function AdminPage() {
         <section className="space-y-3">
           <h2 className={ui.sectionTitle}>Founding riders</h2>
           <FoundingRidersAdmin invites={invites} riders={foundingRiders} siteUrl={deploymentSiteUrl()} />
+        </section>
+
+        <section className="space-y-3">
+          <h2 className={ui.sectionTitle}>Plans</h2>
+          <PlanAdmin freeLimitsStartOn={freeLimitsStartOn} grants={proGrants} />
         </section>
 
         <section className="space-y-3">

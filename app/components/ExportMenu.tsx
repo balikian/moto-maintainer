@@ -14,6 +14,8 @@ type ExportMenuProps = {
   bike: Motorcycle;
   logs: ServiceLog[];
   unitSystem: UnitSystem;
+  /** On Free (the printable history is Pro): opens About Pro instead. Null on Pro. */
+  onPrintNeedsPro: (() => void) | null;
 };
 
 const menuItemClass =
@@ -23,7 +25,7 @@ function downloadCsv(bike: Motorcycle, logs: ServiceLog[], unitSystem: UnitSyste
   return downloadFile(historyFileName(bike, 'csv'), buildServiceHistoryCsv(bike, logs, unitSystem), 'text/csv;charset=utf-8');
 }
 
-export default function ExportMenu({ bike, logs, unitSystem }: ExportMenuProps) {
+export default function ExportMenu({ bike, logs, unitSystem, onPrintNeedsPro }: ExportMenuProps) {
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   // In the Android app the file lands in Downloads without a sign from the phone, so the menu says so before closing.
@@ -79,6 +81,11 @@ export default function ExportMenu({ bike, logs, unitSystem }: ExportMenuProps) 
             rel="noreferrer"
             onClick={(event) => {
               setIsOpen(false);
+              if (onPrintNeedsPro) {
+                event.preventDefault();
+                onPrintNeedsPro();
+                return;
+              }
               // The iPhone app hands new tabs to Safari, which isn't signed in,
               // so in the app the page opens in place (it has a way back).
               if (isNativeApp()) {

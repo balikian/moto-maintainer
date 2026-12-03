@@ -4,6 +4,7 @@ import { ChevronRight } from 'lucide-react';
 import type { TaskStatus } from '@/lib/maintenance';
 import type { FavoriteSpecRow } from '@/lib/specs';
 import type { Motorcycle, UnitSystem } from '@/lib/types';
+import { formatOdometer } from '@/lib/units';
 import BikeSwitcher from './BikeSwitcher';
 import FavoriteSpecs from './FavoriteSpecs';
 import OdometerControl from './OdometerControl';
@@ -26,6 +27,8 @@ type BikePanelProps = {
   onOpenManual: () => void;
   /** The bike's starred specs. */
   favoriteSpecs: FavoriteSpecRow[];
+  /** A read-only bike on the Free plan: its odometer shows but can't be changed. */
+  readOnly?: boolean;
 };
 
 const STATUS_TILES: { status: TaskStatus; label: string; color: string }[] = [
@@ -49,14 +52,18 @@ export default function BikePanel(props: BikePanelProps) {
         onAdd={props.onAddBike}
       />
       <div className="border-t border-line pt-3.5">
-        <OdometerControl
-          key={props.activeBike.id}
-          bike={props.activeBike}
-          unitSystem={props.unitSystem}
-          onSave={props.onUpdateOdometer}
-          startEditing={props.editOdometer}
-          onCancel={props.onCancelOdometer}
-        />
+        {props.readOnly ? (
+          <p className="text-2xl font-extrabold tabular-nums">{formatOdometer(props.activeBike.current_mileage, props.unitSystem)}</p>
+        ) : (
+          <OdometerControl
+            key={props.activeBike.id}
+            bike={props.activeBike}
+            unitSystem={props.unitSystem}
+            onSave={props.onUpdateOdometer}
+            startEditing={props.editOdometer}
+            onCancel={props.onCancelOdometer}
+          />
+        )}
       </div>
       <button
         type="button"

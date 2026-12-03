@@ -22,6 +22,8 @@ type AnalyticsEvents = {
   'Backup imported': { bikes: number };
   'Getting started closed': Record<string, never>;
   'Feedback note': { choice: 'feedback' | 'rate' | 'not now' };
+  'Free bike picked': Record<string, never>;
+  'About Pro opened': { reason: string };
 };
 
 export type AnalyticsEventName = keyof AnalyticsEvents;

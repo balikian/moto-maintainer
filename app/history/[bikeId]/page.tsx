@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { todayIsoDate } from '@/lib/dates';
 import { fetchModelSpecs } from '@/lib/modelData';
+import { loadRiderPlan } from '@/lib/planServer';
+import { PRO_PRICE_MONTHLY, PRO_PRICE_YEARLY } from '@/lib/plans';
 import { cleanBikeSpecs, cleanSpecValues, resolveSpecs } from '@/lib/specs';
 import { getSignedInClient } from '@/lib/supabase/server';
 import type { Motorcycle, ServiceLog } from '@/lib/types';
@@ -65,6 +67,27 @@ export default async function PrintHistoryPage({ params }: { params: Promise<{ b
   if (!bikeResult.data) return <PrivatePageNotice signedIn />;
 
   const bike = bikeResult.data as Motorcycle;
+
+  // The printable history is part of Pro. If the plan can't be checked, the page still shows.
+  const riderPlan = await loadRiderPlan(supabase, user.id);
+  if ('data' in riderPlan && !riderPlan.data.plan.pro) {
+    return (
+      <NoticeCard title="The printable history is part of Pro">
+        <p>
+          SwingArm Pro prints your service records, or saves them as a PDF, and shares them with a link. It&apos;s{' '}
+          {PRO_PRICE_MONTHLY} a month or {PRO_PRICE_YEARLY} a year.
+        </p>
+        <p>
+          Your records are all still in the app, and the spreadsheet download (History → Export) is free.
+        </p>
+        <p>
+          <Link href="/?view=history" className="font-bold text-accent hover:underline">
+            Back to your history
+          </Link>
+        </p>
+      </NoticeCard>
+    );
+  }
   // Without the manual's specs (e.g. they didn't load), the bike's own still show.
   const manualSpecs = await fetchModelSpecs(supabase, bike);
   const specs = resolveSpecs(cleanSpecValues(manualSpecs.data?.specs), cleanBikeSpecs(bike.specs));

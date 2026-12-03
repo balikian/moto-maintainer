@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import {
   addBikeAction,
@@ -13,6 +13,7 @@ import {
 } from '@/lib/actions/bikes';
 import { deleteBookingAction, saveBookingAction } from '@/lib/actions/bookings';
 import { createJobAction, deleteJobAction, updateJobAction } from '@/lib/actions/jobs';
+import { chooseFreeBikeAction, syncPlanAction } from '@/lib/actions/plan';
 import { feedbackNoteAction } from '@/lib/actions/profile';
 import { createShopAction, deleteShopAction, updateShopAction } from '@/lib/actions/shops';
 import {
@@ -30,6 +31,7 @@ import { feedbackNoteState, shouldShowFeedbackNote } from '@/lib/feedbackNote';
 import { splitJobs, type JobInput } from '@/lib/jobs';
 import { countTasksByStatus, findDefaultTask, hasStartPoint, scheduleOverlapsTasks, type TaskStart } from '@/lib/maintenance';
 import { fetchManuals, fetchModelSchedule, fetchModelSpecs, isHttpUrl } from '@/lib/modelData';
+import { canAddBike, canAddCustomTask, canChangeFreeBike, isBikeWritable, needsFreeBikeConfirm, planChangesFor } from '@/lib/plans';
 import { trackEvent } from '@/lib/analytics';
 import { shopSuggestions } from '@/lib/serviceVisits';
 import type { ShopInput } from '@/lib/shops';
@@ -57,6 +59,8 @@ import LoginCard from './components/LoginCard';
 import LogServiceModal, { type LogServiceValues } from './components/LogServiceModal';
 import MaintenanceChecklist from './components/MaintenanceChecklist';
 import MoreView from './components/MoreView';
+import { FreeBikeCard, ReadOnlyBikeCard } from './components/PlanCards';
+import ProDialog, { type ProReason } from './components/ProDialog';
 import ScheduleServiceModal from './components/ScheduleServiceModal';
 import ServiceHistoryView from './components/ServiceHistoryView';
 import ShareHistoryModal from './components/ShareHistoryModal';
@@ -66,6 +70,7 @@ import StorageModal from './components/StorageModal';
 import TopBar from './components/TopBar';
 import { ui } from './components/ui';
 import { useAuthUser } from './hooks/useAuthUser';
+import { usePlan } from './hooks/usePlan';
 import { usePreferences } from './hooks/usePreferences';
 import { restorePushAfterSignIn } from './hooks/usePush';
 import { useSupabaseQuery } from './hooks/useSupabaseQuery';
@@ -102,6 +107,8 @@ type OpenDialog =
   | { type: 'manual' }
   | { type: 'addShop' }
   | { type: 'editShop'; shop: Shop }
+  // About Pro, where a Free rider reached for a Pro feature.
+  | { type: 'pro'; reason: ProReason }
   | null;
 
 export default function GarageApp() {
@@ -113,7 +120,7 @@ export default function GarageApp() {
   const [errors, setErrors] = useState<string[]>([]);
   const reportError = (message: string) => setErrors((previous) => [...previous, message]);
 
-  const { preferences, updatePreferences, loading: preferencesLoading, profile } = usePreferences(supabase, userId, reportError);
+  const { preferences, updatePreferences, loading: preferencesLoading, profile, reloadProfile } = usePreferences(supabase, userId, reportError);
   // Closed this visit; the account remembers it too (saveFeedbackNote).
   const [feedbackNoteHidden, setFeedbackNoteHidden] = useState(false);
   const saveFeedbackNote = async (outcome: 'done' | 'closed') => {
@@ -166,7 +173,8 @@ export default function GarageApp() {
   const tasksQuery = useSupabaseQuery<MaintenanceTask[]>(activeBikeId, (bikeId) =>
     supabase.from('maintenance_tasks').select('*').eq('motorcycle_id', bikeId).order('interval_mileage', { ascending: true })
   );
-  const tasks = tasksQuery.data ?? [];
+  // Paused tasks (a manufacturer's, on the Free plan) aren't shown anywhere; they come back with Pro.
+  const tasks = (tasksQuery.data ?? []).filter((task) => !task.paused_at);
 
   const logsQuery = useSupabaseQuery<ServiceLog[]>(activeBikeId, (bikeId) =>
     supabase
@@ -216,6 +224,7 @@ export default function GarageApp() {
   const allTasksQuery = useSupabaseQuery<MaintenanceTask[]>(userId, () =>
     supabase.from('maintenance_tasks').select('*')
   );
+  const allTasks = allTasksQuery.data?.filter((task) => !task.paused_at) ?? null;
   const reloadTasks = () => {
     tasksQuery.reload();
     allTasksQuery.reload();
@@ -250,6 +259,45 @@ export default function GarageApp() {
   });
   const founding = foundingQuery.data === true;
 
+  // The rider's plan (lib/plans.ts). On Free, other bikes than the one it keeps are read-only.
+  const { plan, choice: freeBikeChoice, freeBikeId, loading: planLoading } = usePlan(supabase, userId, {
+    founding,
+    foundingLoading: foundingQuery.loading,
+    profile,
+    bikes,
+    activeBikeId: preferences.activeBikeId,
+  });
+  const pro = plan.pro;
+  const activeWritable = !activeBike || isBikeWritable(plan, freeBikeId, activeBike.id);
+  const readOnlyBikeIds = new Set(pro ? [] : bikes.filter((bike) => bike.id !== freeBikeId).map((bike) => bike.id));
+  const openPro = (reason: ProReason) => {
+    trackEvent('About Pro opened', { reason });
+    setDialog({ type: 'pro', reason });
+  };
+
+  // When the garage doesn't match the plan (Pro just ended, or came back), the server makes the switch: on
+  // Free, SwingArm's pick of bike is saved and its manufacturer tasks give way to the starter tasks; on Pro
+  // they come back. Each mismatch is sent once; the daily job does the same for riders who don't open the app.
+  const planChanges =
+    !planLoading && bikesQuery.data && allTasksQuery.data && !preferencesLoading
+      ? planChangesFor({ plan, choice: freeBikeChoice, activeBikeId: preferences.activeBikeId, bikes, tasks: allTasksQuery.data })
+      : null;
+  const planChangesKey = planChanges ? JSON.stringify(planChanges) : null;
+  const syncedPlanKey = useRef<string | null>(null);
+  const afterPlanSync = useEffectEvent((result: Awaited<ReturnType<typeof syncPlanAction>>) => {
+    if (result.error) reportError(result.error);
+    if (!result.data?.changed) return;
+    reloadProfile();
+    tasksQuery.reload();
+    allTasksQuery.reload();
+    logsQuery.reload();
+  });
+  useEffect(() => {
+    if (!planChangesKey || syncedPlanKey.current === planChangesKey) return;
+    syncedPlanKey.current = planChangesKey;
+    void syncPlanAction().then(afterPlanSync);
+  }, [planChangesKey]);
+
   // Makes/models riders added; approved ones (and your own) join the bike form's lists.
   const customModelsQuery = useSupabaseQuery<CustomModel[]>(userId, () =>
     supabase.from('custom_models').select('make,model').neq('status', 'rejected')
@@ -268,10 +316,12 @@ export default function GarageApp() {
 
   // The bike's specs (its own over the manual's), shown on the tasks they go with.
   const specsQuery = useSupabaseQuery<ModelSpecs | null>(scheduleKey, () => fetchModelSpecs(supabase, activeBike!));
-  const activeSpecs = activeBike
+  // Specs are part of Pro: on Free none show, and Specs opens About Pro.
+  const activeSpecs = activeBike && pro
     ? resolveSpecs(specsQuery.data ? cleanSpecValues(specsQuery.data.specs) : null, cleanBikeSpecs(activeBike.specs))
     : [];
-  const activeFavoriteSpecs = activeBike ? favoriteSpecRows(activeSpecs, cleanBikeSpecs(activeBike.specs), unitSystem) : [];
+  const activeFavoriteSpecs = activeBike && pro ? favoriteSpecRows(activeSpecs, cleanBikeSpecs(activeBike.specs), unitSystem) : [];
+  const openSpecs = (bikeId: string) => (pro ? setDialog({ type: 'specs', bikeId }) : openPro('specs'));
 
   // Every bike's manual specs, for the starred specs on Garage's cards; loaded only on Garage.
   const garageSpecsKey =
@@ -285,13 +335,29 @@ export default function GarageApp() {
   const garageFavoriteSpecs = Object.fromEntries(
     bikes.map((bike) => {
       const own = cleanBikeSpecs(bike.specs);
-      return [bike.id, favoriteSpecRows(resolveSpecs(garageSpecsQuery.data?.[bike.id], own), own, unitSystem)];
+      return [bike.id, pro ? favoriteSpecRows(resolveSpecs(garageSpecsQuery.data?.[bike.id], own), own, unitSystem) : []];
     })
   );
 
   const loadErrors = [bikesQuery.error, tasksQuery.error, logsQuery.error, allTasksQuery.error, shopsQuery.error, bookingsQuery.error, jobsQuery.error]
     .filter((message): message is string => Boolean(message))
     .map((message) => `Couldn't load your garage: ${message}`);
+
+  // --- Plan ----------------------------------------------------------------
+
+  /** Add a bike, or About Pro once Free's one bike is taken. */
+  const addBike = () => (canAddBike(plan, bikes.length) ? setDialog({ type: 'addBike' }) : openPro('bikes'));
+
+  /** Saves the bike Free keeps; on Free its checklist switches to the starter tasks right away. */
+  const handleChooseFreeBike = async (bikeId: string) => {
+    const result = await chooseFreeBikeAction(bikeId);
+    if (result.error) return result.error;
+    trackEvent('Free bike picked');
+    reloadProfile();
+    reloadTasks();
+    logsQuery.reload();
+    return null;
+  };
 
   // --- Bikes ---------------------------------------------------------------
 
@@ -609,7 +675,7 @@ export default function GarageApp() {
         founding={founding}
         onNavigate={setView}
         onLogService={logService}
-        canLogService={activeBike !== null}
+        canLogService={activeBike !== null && activeWritable}
       />
 
       {/* grid-cols-1 lets columns shrink below their longest unbroken line (a long bike name) instead of overflowing. */}
@@ -647,31 +713,49 @@ export default function GarageApp() {
                 statusCounts={statusCounts}
                 unitSystem={unitSystem}
                 onSelectBike={setSelectedBikeId}
-                onAddBike={() => setDialog({ type: 'addBike' })}
+                onAddBike={addBike}
                 onUpdateOdometer={handleUpdateOdometer}
                 editOdometer={odometerLinkBikeId === activeBike.id}
                 onCancelOdometer={() => setOdometerLinkBikeId(null)}
-                onOpenSpecs={() => setDialog({ type: 'specs', bikeId: activeBike.id })}
+                onOpenSpecs={() => openSpecs(activeBike.id)}
                 onOpenManual={() => setDialog({ type: 'manual' })}
                 favoriteSpecs={activeFavoriteSpecs}
+                readOnly={!activeWritable}
               />
               <BikeList
                 className="hidden lg:block"
                 bikes={bikes}
                 activeBikeId={activeBike.id}
-                allTasks={allTasksQuery.data}
+                allTasks={allTasks}
                 unitSystem={unitSystem}
                 onSelect={setSelectedBikeId}
-                onAdd={() => setDialog({ type: 'addBike' })}
+                onAdd={addBike}
               />
             </aside>
 
             <div className="grid min-w-0 grid-cols-1 gap-6">
-              {showFeedbackNote ? (
+              {/* One card at a time: after Pro ends, confirming the bike Free keeps comes first. */}
+              {needsFreeBikeConfirm(plan, freeBikeChoice, bikes) ? (
+                <FreeBikeCard bikes={bikes} freeBikeId={freeBikeId} onChoose={handleChooseFreeBike} onOpenPro={() => openPro('bikes')} />
+              ) : showFeedbackNote ? (
                 <FeedbackNote onSave={(outcome) => void saveFeedbackNote(outcome)} onHide={() => setFeedbackNoteHidden(true)} />
               ) : (
                 <GettingStarted />
               )}
+              {!activeWritable ? (
+                <ReadOnlyBikeCard
+                  bike={activeBike}
+                  freeBike={bikes.find((bike) => bike.id === freeBikeId) ?? null}
+                  canChange={canChangeFreeBike(plan, freeBikeChoice, bikes)}
+                  onTrackThisBike={() => {
+                    void handleChooseFreeBike(activeBike.id).then((error) => {
+                      if (error) reportError(error);
+                    });
+                  }}
+                  onOpenPro={() => openPro('readOnly')}
+                />
+              ) : (
+              <>
               <StorageCard
                 bike={activeBike}
                 onChecklist={() => setDialog({ type: 'storage', bikeId: activeBike.id, mode: 'store' })}
@@ -686,17 +770,29 @@ export default function GarageApp() {
                 onEdit={(booking) => setDialog({ type: 'schedule', booking })}
                 onCancel={(booking) => void handleCancelBooking(booking)}
               />
-              {unappliedSchedule && (
-                <div className={`flex flex-wrap items-center justify-between gap-3 px-4 py-3 ${ui.infoBox}`}>
-                  <span>
-                    The manufacturer&apos;s maintenance schedule for your {activeBike.make} {activeBike.model} is available (
-                    {unappliedSchedule.model_schedule_tasks.length} tasks). Your checklist doesn&apos;t use it yet.
-                  </span>
-                  <button type="button" onClick={() => setDialog({ type: 'manual' })} className={`${ui.primaryButton} px-3 py-1.5 text-xs`}>
-                    Review &amp; apply
-                  </button>
-                </div>
-              )}
+              {unappliedSchedule &&
+                (pro ? (
+                  <div className={`flex flex-wrap items-center justify-between gap-3 px-4 py-3 ${ui.infoBox}`}>
+                    <span>
+                      The manufacturer&apos;s maintenance schedule for your {activeBike.make} {activeBike.model} is available (
+                      {unappliedSchedule.model_schedule_tasks.length} tasks). Your checklist doesn&apos;t use it yet.
+                    </span>
+                    <button type="button" onClick={() => setDialog({ type: 'manual' })} className={`${ui.primaryButton} px-3 py-1.5 text-xs`}>
+                      Review &amp; apply
+                    </button>
+                  </div>
+                ) : (
+                  // Free: show what Pro would add on this very bike.
+                  <div className={`flex flex-wrap items-center justify-between gap-3 px-4 py-3 ${ui.infoBox}`}>
+                    <span>
+                      {activeBike.make}&apos;s schedule for the {activeBike.model} has {unappliedSchedule.model_schedule_tasks.length}{' '}
+                      tasks. Pro adds them to your checklist.
+                    </span>
+                    <button type="button" onClick={() => openPro('schedule')} className={`${ui.primaryButton} px-3 py-1.5 text-xs`}>
+                      About Pro
+                    </button>
+                  </div>
+                ))}
 
               <MaintenanceChecklist
                 bike={activeBike}
@@ -704,7 +800,7 @@ export default function GarageApp() {
                 loggedTaskIds={loggedTaskIds}
                 loading={tasksQuery.loading}
                 unitSystem={unitSystem}
-                onAddTask={() => setDialog({ type: 'addTask' })}
+                onAddTask={() => (canAddCustomTask(plan, tasks) ? setDialog({ type: 'addTask' }) : openPro('customTasks'))}
                 onLogTask={(task) => setDialog({ type: 'logService', task })}
                 onLogTasks={(logTasks, past) => setDialog({ type: 'logService', task: null, past, taskIds: logTasks.map((task) => task.id) })}
                 manualUrl={manualUrl}
@@ -714,7 +810,7 @@ export default function GarageApp() {
                 onDeleteTask={(task) => void handleDeleteTask(task)}
                 onSetStart={(startTasks, start) => void handleSetStart(startTasks, start)}
                 specs={activeSpecs}
-                onOpenSpecs={() => setDialog({ type: 'specs', bikeId: activeBike.id })}
+                onOpenSpecs={() => openSpecs(activeBike.id)}
                 bookedOn={bookedDates(bookings)}
                 onSchedule={() => setDialog({ type: 'schedule' })}
               />
@@ -727,6 +823,8 @@ export default function GarageApp() {
                 onEdit={(job) => setDialog({ type: 'editJob', job })}
                 onLog={(job) => setDialog({ type: 'logService', task: null, job })}
               />
+              </>
+              )}
             </div>
           </div>
         ) : addFirstBike)}
@@ -741,6 +839,9 @@ export default function GarageApp() {
             onAddLog={logService}
             onDeleteLog={handleDeleteLog}
             onShare={() => setDialog({ type: 'share' })}
+            pro={pro}
+            onPro={openPro}
+            readOnly={!activeWritable}
           />
         ) : addFirstBike)}
 
@@ -748,7 +849,7 @@ export default function GarageApp() {
           <GarageView
             bikes={bikes}
             activeBikeId={activeBikeId}
-            allTasks={allTasksQuery.data}
+            allTasks={allTasks}
             favoriteSpecs={garageFavoriteSpecs}
             shops={shops}
             unitSystem={unitSystem}
@@ -756,14 +857,15 @@ export default function GarageApp() {
               setSelectedBikeId(bikeId);
               setView('tasks');
             }}
-            onAdd={() => setDialog({ type: 'addBike' })}
-            onEdit={(bike) => setDialog({ type: 'editBike', bike })}
-            onSpecs={(bike) => setDialog({ type: 'specs', bikeId: bike.id })}
+            onAdd={addBike}
+            onEdit={(bike) => (readOnlyBikeIds.has(bike.id) ? openPro('readOnly') : setDialog({ type: 'editBike', bike }))}
+            onSpecs={(bike) => openSpecs(bike.id)}
             onRemove={(bike) => void handleRemoveBike(bike)}
-            onStorage={openStorage}
+            onStorage={(bike) => (readOnlyBikeIds.has(bike.id) ? openPro('readOnly') : openStorage(bike))}
             onAddShop={() => setDialog({ type: 'addShop' })}
             onEditShop={(shop) => setDialog({ type: 'editShop', shop })}
             onRemoveShop={(shop) => void handleRemoveShop(shop)}
+            readOnlyBikeIds={readOnlyBikeIds}
           />
         )}
 
@@ -787,6 +889,11 @@ export default function GarageApp() {
             onChangeTheme={(next) => void updatePreferences({ theme: next })}
             onChangeReminders={(next) => void updatePreferences({ reminders: next })}
             onChangePush={(next) => void updatePreferences({ push: next })}
+            plan={plan}
+            freeBikeChoice={freeBikeChoice}
+            freeBikeId={freeBikeId}
+            onChooseFreeBike={handleChooseFreeBike}
+            onOpenPro={() => openPro('plan')}
           />
         )}
       </main>
@@ -795,8 +902,10 @@ export default function GarageApp() {
         view={view}
         onNavigate={setView}
         onLogService={logService}
-        canLogService={activeBike !== null}
+        canLogService={activeBike !== null && activeWritable}
       />
+
+      {dialog?.type === 'pro' && <ProDialog reason={dialog.reason} onClose={() => setDialog(null)} />}
 
       {dialog?.type === 'addBike' && (
         <BikeFormModal
@@ -823,7 +932,7 @@ export default function GarageApp() {
         <StorageModal
           bike={storageBike}
           mode={dialog.mode}
-          tasks={(allTasksQuery.data ?? []).filter((task) => task.motorcycle_id === storageBike.id)}
+          tasks={(allTasks ?? []).filter((task) => task.motorcycle_id === storageBike.id)}
           batteryGuess={guessBatteryType(batterySpecFor(storageBike))}
           unitSystem={unitSystem}
           onClose={() => setDialog(null)}
@@ -901,6 +1010,8 @@ export default function GarageApp() {
           currentUserId={user.id}
           isAdmin={isAdmin}
           customModels={customModels}
+          pro={pro}
+          onPro={() => openPro('schedule')}
           onTasksChanged={() => {
             reloadTasks();
             logsQuery.reload();
