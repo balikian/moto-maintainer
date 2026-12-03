@@ -937,7 +937,7 @@ for now.
   Update link on each bike's odometer line. `dailyReminderPath` in
   `lib/reminders.ts`.
 
-## 6. Paid tiers 🔨 (deciding; before wave 2)
+## 6. Paid tiers 🔨 (tiers, prices and trial decided 2026-12-02; next: build)
 
 - **Plan (owner, 2026-12-02):** settle the tiers and prices before the
   wave 2 announcement, so riders sign up knowing what Pro costs and when it
@@ -1012,8 +1012,14 @@ for now.
     $3.95 would likely be $3.99 there.
   - $25/year is about 6 months of the monthly price (47% off). A common
     yearly discount is about 2 months free, which would be about $39.
-- **Open:** whether later sign-ups get a trial after the free month; whether wave 2 riders get anything extra. (Early riders: decided,
-  founding riders are on Pro for good.)
+- **Decided (owner, 2026-12-02): a 14-day free trial when a rider
+  subscribes**, payment details up front, cancel anytime (an introductory
+  offer in Apple's, Google's and Stripe's own terms). No trial that starts
+  by itself at sign-up: Free already lets riders try SwingArm, and an
+  automatic trial would swap a new rider's manufacturer tasks back to
+  starter tasks two weeks in, before they'd chosen anything.
+- **Open:** whether wave 2 riders get anything extra. (Early riders:
+  decided, founding riders are on Pro for good.)
 - Technical: an `entitlements`/`subscriptions` table checked by server actions
   (never only in the UI). Payments: **Stripe** on the web. Apps sold through
   the App Store/Play must use their in-app purchase for digital subscriptions;
