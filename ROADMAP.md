@@ -1028,8 +1028,7 @@ for now.
   to catch spring riders; January sign-ups get 2 months free. Needs
   payments working (Stripe, both stores' subscriptions approved) before
   Feb 23, when the "Pro ends" notices go out.
-- **Built: step 1, the plans (2026-12-02, on develop; migration
-  `20261202120000_plans.sql` on swingarm-test only).** Test plan:
+- **Built: step 1, the plans (2026-12-02; released 2026-12-03).** Test plan:
   `docs/test-plans/free-and-pro.md`.
   - **Tested 2026-12-02 on swingarm-test** (results:
     `docs/test-plans/free-and-pro-results.md`): all 60 cases pass. Two
@@ -1074,12 +1073,11 @@ for now.
   - **Before setting the date on production:** subscribing has to work,
     since the "Pro ends" email tells riders to keep Pro from More. About
     Pro says "Subscribing opens soon" until then.
-- **Where it stands (2026-12-03):** tested, fixed and retested on the
-  test database; the owner confirmed the retest passed. Next: release step 1
-  with no date set, so nothing changes for riders yet: the two migrations
-  (`20261202120000_plans.sql`, `20261203120000_plan_changes_v2.sql`) on
-  production first, then merge to `main`. Owner items O1–O5
-  (`free-and-pro-owner.md`) can follow on production or test.
+- **Released 2026-12-03:** step 1 is on production with no date set, so
+  every rider still has Pro and nothing changed for them. Both migrations
+  (`20261202120000_plans.sql`, `20261203120000_plan_changes_v2.sql`) are on
+  production. Owner items O1–O5 (`free-and-pro-owner.md`) are still to do,
+  on test.
 - **Next: store and payment paperwork**, starting 2026-12-03 or 04, one
   step at a time with Claude:
   - Apple: Paid Apps agreement, banking and tax forms in App Store
