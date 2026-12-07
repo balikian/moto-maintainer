@@ -1094,6 +1094,15 @@ for now.
     service fee enrollment (account group, no other accounts) covers
     one-time purchases too.
   - Stripe: account for the web, business details and bank account.
+    ✅ Account created, live payments activated and bank account added
+    (owner, 2026-12-07); a sandbox for building. **Decided: Managed
+    Payments** (Stripe is merchant of record: sales tax and VAT, fraud,
+    disputes) for an extra 3.5% a payment, so the web can sell anywhere
+    without registering for tax. RevenueCat supports it (its Stripe Web
+    Config, "Use Managed Payments when available"; check it's out of
+    beta when building). Stripe Billing adds 0.7% (pay as you go).
+    Skipped: Stripe Verified (invite-only badge, $99 a month later),
+    Treasury.
   - Then the build: subscriptions table, Stripe checkout, in-app purchase
     in the apps (RevenueCat to tie them together), all before Feb 23,
     2027 if the date is March 1.
