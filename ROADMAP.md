@@ -1078,8 +1078,10 @@ for now.
   (`20261202120000_plans.sql`, `20261203120000_plan_changes_v2.sql`) are on
   production. Owner items O1–O5 (`free-and-pro-owner.md`) are still to do,
   on test.
-- **Next: store and payment paperwork**, starting 2026-12-03 or 04, one
-  step at a time with Claude:
+- **Store and payment paperwork** (with Claude, one step at a time; Stripe
+  and Google done 2026-12-07, Apple waiting on approval). Still to do:
+  Apple's Small Business Program and subscriptions once the Paid Apps
+  agreement is active; verify Google's test deposit:
   - Apple: Paid Apps agreement, banking and tax forms in App Store
     Connect; then a subscription group with monthly and yearly and the
     14-day trial as an introductory offer. ✅ Submitted (owner,
@@ -1102,7 +1104,8 @@ for now.
     Config, "Use Managed Payments when available"; check it's out of
     beta when building). Stripe Billing adds 0.7% (pay as you go).
     Skipped: Stripe Verified (invite-only badge, $99 a month later),
-    Treasury.
+    Treasury. ✅ Stripe paperwork done (owner, 2026-12-07): Managed
+    Payments set up, account verified, plan: pay as you go.
   - Then the build: subscriptions table, Stripe checkout, in-app purchase
     in the apps (RevenueCat to tie them together), all before Feb 23,
     2027 if the date is March 1.
