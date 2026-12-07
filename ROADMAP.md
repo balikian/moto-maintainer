@@ -1107,7 +1107,8 @@ for now.
     Treasury. ✅ Stripe paperwork done (owner, 2026-12-07): Managed
     Payments set up, account verified, plan: pay as you go.
   - Then the build: subscriptions table, Stripe checkout, in-app purchase
-    in the apps (RevenueCat to tie them together), all before Feb 23,
+    in the apps (RevenueCat to tie them together); plan in
+    `docs/payments-plan.md` (2026-12-07, owner reviewing); all before Feb 23,
     2027 if the date is March 1.
 - Technical: an `entitlements`/`subscriptions` table checked by server actions
   (never only in the UI). Payments: **Stripe** on the web. Apps sold through
