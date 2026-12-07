@@ -1086,7 +1086,13 @@ for now.
     2026-12-07): tax form (W-9) active; Paid Apps agreement and bank
     account processing. ⏳ Once the agreement is active: the Small
     Business Program (15%), then the subscriptions.
-  - Google Play: payments profile; the same two subscriptions.
+  - Google Play: payments profile; the same two subscriptions. ✅ Done
+    (owner, 2026-12-07): merchant payments profile for Cheese And Beer
+    LLC, bank account added (⏳ verify Google's test deposit in a few
+    days on payments.google.com → Payment methods), W-9 submitted.
+    Subscriptions on Play are 15% from the first day anyway; the 15%
+    service fee enrollment (account group, no other accounts) covers
+    one-time purchases too.
   - Stripe: account for the web, business details and bank account.
   - Then the build: subscriptions table, Stripe checkout, in-app purchase
     in the apps (RevenueCat to tie them together), all before Feb 23,
