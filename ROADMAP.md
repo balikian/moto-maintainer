@@ -1082,7 +1082,10 @@ for now.
   step at a time with Claude:
   - Apple: Paid Apps agreement, banking and tax forms in App Store
     Connect; then a subscription group with monthly and yearly and the
-    14-day trial as an introductory offer.
+    14-day trial as an introductory offer. ✅ Submitted (owner,
+    2026-12-07): tax form (W-9) active; Paid Apps agreement and bank
+    account processing. ⏳ Once the agreement is active: the Small
+    Business Program (15%), then the subscriptions.
   - Google Play: payments profile; the same two subscriptions.
   - Stripe: account for the web, business details and bank account.
   - Then the build: subscriptions table, Stripe checkout, in-app purchase
