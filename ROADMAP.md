@@ -1078,16 +1078,16 @@ for now.
   (`20261202120000_plans.sql`, `20261203120000_plan_changes_v2.sql`) are on
   production. Owner items O1–O5 (`free-and-pro-owner.md`) are still to do,
   on test.
-- **Store and payment paperwork** (with Claude, one step at a time; Stripe
-  and Google done 2026-12-07, Apple waiting on approval). Still to do:
-  Apple's Small Business Program and subscriptions once the Paid Apps
-  agreement is active:
+- **Store and payment paperwork: done** (with Claude, 2026-12-07/08;
+  Apple's Small Business Program approval pending). The stores'
+  subscriptions are set up during the build:
   - Apple: Paid Apps agreement, banking and tax forms in App Store
     Connect; then a subscription group with monthly and yearly and the
     14-day trial as an introductory offer. ✅ Submitted (owner,
     2026-12-07): tax form (W-9) active; Paid Apps agreement active
-    (2026-12-08). ⏳ Next: the Small Business Program (15%), then the
-    subscriptions.
+    (2026-12-08). Small Business Program (15%) applied for (owner,
+    2026-12-08; ⏳ Apple's email). The subscriptions come with the
+    payments build.
   - Google Play: payments profile; the same two subscriptions. ✅ Done
     (owner, 2026-12-07): merchant payments profile for Cheese And Beer
     LLC, bank account added and verified (test deposit, 2026-12-08), W-9
