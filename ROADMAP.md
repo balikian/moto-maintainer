@@ -1081,7 +1081,7 @@ for now.
 - **Store and payment paperwork** (with Claude, one step at a time; Stripe
   and Google done 2026-12-07, Apple waiting on approval). Still to do:
   Apple's Small Business Program and subscriptions once the Paid Apps
-  agreement is active; verify Google's test deposit:
+  agreement is active:
   - Apple: Paid Apps agreement, banking and tax forms in App Store
     Connect; then a subscription group with monthly and yearly and the
     14-day trial as an introductory offer. ✅ Submitted (owner,
@@ -1090,8 +1090,8 @@ for now.
     Business Program (15%), then the subscriptions.
   - Google Play: payments profile; the same two subscriptions. ✅ Done
     (owner, 2026-12-07): merchant payments profile for Cheese And Beer
-    LLC, bank account added (⏳ verify Google's test deposit in a few
-    days on payments.google.com → Payment methods), W-9 submitted.
+    LLC, bank account added and verified (test deposit, 2026-12-08), W-9
+    submitted.
     Subscriptions on Play are 15% from the first day anyway; the 15%
     service fee enrollment (account group, no other accounts) covers
     one-time purchases too.
