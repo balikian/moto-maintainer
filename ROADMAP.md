@@ -1085,9 +1085,9 @@ for now.
   - Apple: Paid Apps agreement, banking and tax forms in App Store
     Connect; then a subscription group with monthly and yearly and the
     14-day trial as an introductory offer. ✅ Submitted (owner,
-    2026-12-07): tax form (W-9) active; Paid Apps agreement and bank
-    account processing. ⏳ Once the agreement is active: the Small
-    Business Program (15%), then the subscriptions.
+    2026-12-07): tax form (W-9) active; Paid Apps agreement active
+    (2026-12-08). ⏳ Next: the Small Business Program (15%), then the
+    subscriptions.
   - Google Play: payments profile; the same two subscriptions. ✅ Done
     (owner, 2026-12-07): merchant payments profile for Cheese And Beer
     LLC, bank account added and verified (test deposit, 2026-12-08), W-9
