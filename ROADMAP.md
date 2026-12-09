@@ -1109,7 +1109,10 @@ for now.
   - Then the build: subscriptions table, Stripe checkout, in-app purchase
     in the apps (RevenueCat to tie them together); plan in
     `docs/payments-plan.md` (2026-12-07, owner reviewing); all before Feb 23,
-    2027 if the date is March 1.
+    2027 if the date is March 1. **Next:** the owner answers the plan's four
+    "Decide" questions (or takes Claude's picks), then creates a free
+    RevenueCat account and project; Claude starts the database and web
+    checkout once those decisions are in.
 - Technical: an `entitlements`/`subscriptions` table checked by server actions
   (never only in the UI). Payments: **Stripe** on the web. Apps sold through
   the App Store/Play must use their in-app purchase for digital subscriptions;
@@ -1839,6 +1842,22 @@ then storage mode and the battery reminder, since it's storage season.
       mid grade, premium). Not decided.
     - ✅ Released to swingarm.app (2026-11-01): both specs migrations
       pushed to production first, then `develop` fast-forwarded to `main`.
+    - ✅ Fixed (2026-12-08, released 2026-12-09): importing many manual
+      pages failed with "Something went wrong reading that file", because
+      Vercel refuses request bodies over 4.5 MB (Next.js's `bodySizeLimit`
+      doesn't help there). The import now sends the pages in batches under
+      3.8 MB, read at the same time, and merges the specs
+      (`lib/manualBatches.ts`); the schedule stays in one request.
+    - ⏳ Owner: re-import the 2024 Husqvarna Norden 901 (Expedition)
+      specs on swingarm.app with spec pages **163-180** (Husqvarna's
+      2024 owner's manual, 24_3402761_en_OM.pdf). The first import read
+      only 169–176, so it missed the chain (p. 168), capacities (166),
+      fuel (167) and oil and brake fluid grades (179). Run locally, those
+      pages gave oil SAE 10W-50 JASO MA2, brake fluid DOT 4/DOT 5.1, chain
+      5/8×1/4" (520) X-ring, sprockets 16/45 and the fuel. The manual has
+      no chain length, chain slack, drain plug or oil filter torques, or
+      filter part numbers, and doesn't say whether its 2.9 L of oil includes
+      the filter.
 
 ## Smaller items and ideas
 
