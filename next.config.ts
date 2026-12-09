@@ -13,6 +13,7 @@ const nextConfig: NextConfig = {
   experimental: {
     serverActions: {
       // Room for the owner's-manual pages sent to the schedule import (see lib/actions/schedules.ts).
+      // On Vercel a request can't pass 4.5 MB anyway, so the import sends pages in batches (lib/manualBatches.ts).
       bodySizeLimit: "10mb",
     },
   },

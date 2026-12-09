@@ -5,8 +5,11 @@ import type { ExtractedTask } from './scheduleExtraction';
 // Pure helpers for the manual-schedule import, kept apart from the server
 // actions and the Claude call so they can be unit tested.
 
-/** Stays under the 10 MB server-action body limit in next.config.ts. */
-export const MAX_UPLOAD_BYTES = 9 * 1024 * 1024;
+/**
+ * Page images in one request. Vercel refuses requests over 4.5 MB before they
+ * reach the app, so the import sends more pages in batches (lib/manualBatches.ts).
+ */
+export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 
 /** Most tasks we keep from one extraction. */
 export const MAX_EXTRACTED_TASKS = 80;

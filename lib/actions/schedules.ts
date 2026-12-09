@@ -1,6 +1,7 @@
 'use server';
 
 import { getDefaultTasks } from '../maintenance';
+import type { ManualPart } from '../manualBatches';
 import { fetchModelSchedule, literalPattern } from '../modelData';
 import { loadRiderPlan } from '../planServer';
 import { PRO_ONLY_ERROR } from '../plans';
@@ -12,14 +13,12 @@ import { getSignedInClient } from '../supabase/server';
 import type { Motorcycle, ReviewStatus } from '../types';
 import { SIGNED_OUT_ERROR, type ActionResult } from './result';
 
-/** One half of a manual read: what Claude found, or why it couldn't read it. */
-type ManualPart<T> = { data: T } | { error: string };
 
 /** Reads one page set's images from the form; null if none were sent. */
 async function pageImages(formData: FormData, field: string): Promise<{ images: string[] } | { error: string } | null> {
   const pages = formData.getAll(field).filter((entry): entry is File => entry instanceof File);
   if (pages.length === 0) return null;
-  // The request body is already capped at 10 MB, so reading every page is safe.
+  // The request body is already capped (Vercel's 4.5 MB), so reading every page is safe.
   const pageBytes = await Promise.all(pages.map(async (page) => new Uint8Array(await page.arrayBuffer())));
   const invalid = validatePageImages(pageBytes);
   if (invalid) return { error: invalid };

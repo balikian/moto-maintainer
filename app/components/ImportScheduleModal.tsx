@@ -6,6 +6,7 @@ import { addManualAsAdminAction } from '@/lib/actions/modelData';
 import { applyModelScheduleAction, readManualAction, saveModelScheduleAction } from '@/lib/actions/schedules';
 import { saveModelSpecsAction } from '@/lib/actions/specs';
 import { bikeTitle } from '@/lib/historyExport';
+import { batchManualPages, mergeSpecParts } from '@/lib/manualBatches';
 import { formatPageList } from '@/lib/pageRanges';
 import { applySummary } from '@/lib/scheduleImport';
 import { isMeasured, SPEC_KEYS, specDefinition, specFromDraft, specNumberText, unitsFor, type SpecDraft, type SpecKey, type SpecValues } from '@/lib/specs';
@@ -120,11 +121,10 @@ export default function ImportScheduleModal({ bike, years, manualUrl, otherModel
       }
 
       setReadingStep('Reading the pages… (up to a minute)');
-      const formData = new FormData();
-      const pagesRead: { schedule?: number[]; specs?: number[] } = {};
-      for (const [selection, field] of [
-        [pageSelection, 'page'],
-        [specPageSelection, 'specPage'],
+      const rendered: { schedule?: { pages: number[]; images: Blob[] }; specs?: { pages: number[]; images: Blob[] } } = {};
+      for (const [selection, part] of [
+        [pageSelection, 'schedule'],
+        [specPageSelection, 'specs'],
       ] as const) {
         if (!selection.trim()) continue;
         const excerpt = await renderPdfPages(pdf, selection);
@@ -136,23 +136,44 @@ export default function ImportScheduleModal({ bike, years, manualUrl, otherModel
           setStage({ name: 'select' });
           return;
         }
-        excerpt.images.forEach((image, index) => formData.append(field, image, `page-${excerpt.pages[index]}.jpg`));
-        pagesRead[field === 'page' ? 'schedule' : 'specs'] = excerpt.pages;
+        rendered[part] = excerpt;
       }
-      formData.append('year', String(bike.year));
-      formData.append('make', bike.make);
-      formData.append('model', bike.model);
+      const pagesRead = { schedule: rendered.schedule?.pages, specs: rendered.specs?.pages };
 
-      const result = await readManualAction(formData);
-      if (result.error || !result.data) {
-        setError(result.error ?? 'Couldn’t read those pages.');
+      // Requests over Vercel's 4.5 MB never arrive, so many pages go in several, read at once.
+      const sizes = (images?: Blob[]) => (images ?? []).map((image) => image.size);
+      const batches = batchManualPages(sizes(rendered.schedule?.images), sizes(rendered.specs?.images));
+      if ('error' in batches) {
+        setError(batches.error);
+        setStage({ name: 'select' });
+        return;
+      }
+      const results = await Promise.all(
+        batches.map((batch) => {
+          const formData = new FormData();
+          for (const [indexes, part, field] of [
+            [batch.schedule, rendered.schedule, 'page'],
+            [batch.specs, rendered.specs, 'specPage'],
+          ] as const) {
+            for (const index of indexes) formData.append(field, part!.images[index], `page-${part!.pages[index]}.jpg`);
+          }
+          formData.append('year', String(bike.year));
+          formData.append('make', bike.make);
+          formData.append('model', bike.model);
+          return readManualAction(formData);
+        })
+      );
+      const failed = results.find((result) => result.error || !result.data);
+      if (failed) {
+        setError(failed.error ?? 'Couldn’t read those pages.');
         setStage({ name: 'select' });
         return;
       }
 
       // What each half found, or why it found nothing.
       const problems: string[] = [];
-      const { schedule, specs: specsRead } = result.data;
+      const schedule = results.find((result) => result.data?.schedule)?.data?.schedule ?? null;
+      const specsRead = mergeSpecParts(results.flatMap((result) => (result.data?.specs ? [result.data.specs] : [])));
       const scheduleFound = schedule && 'data' in schedule && schedule.data.found_schedule && schedule.data.tasks.length > 0 ? schedule.data : null;
       if (schedule && !scheduleFound) {
         problems.push('error' in schedule ? `The schedule couldn’t be read: ${schedule.error}` : `No maintenance schedule found on those pages. ${schedule.data.notes}`.trim());
