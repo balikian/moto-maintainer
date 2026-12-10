@@ -68,6 +68,7 @@ export type ReminderRider = {
   // What decides the rider's plan (lib/plans.ts); missing in older data, which means Pro for everyone.
   founding?: boolean;
   grant?: { ends_on: string | null } | null;
+  subscription?: { expires_at: string | null; will_renew: boolean | null } | null;
   free_bike_id?: string | null;
   free_bike_picked_by?: string | null;
   active_bike_id?: string | null;

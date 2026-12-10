@@ -67,6 +67,21 @@ describe('riderPlan', () => {
     assert.equal(riderPlan(rider({ grant: { ends_on: null } }), LIMITS, APRIL_2).pro, true);
     assert.equal(riderPlan(rider(), null, APRIL_2).pro, true);
   });
+
+  it('reads subscriptions from the job’s data, to the moment they run out', () => {
+    const renewing = rider({ subscription: { expires_at: new Date(2027, 3, 9).toISOString(), will_renew: true } });
+    assert.deepEqual(riderPlan(renewing, LIMITS, APRIL_2), { pro: true, source: 'subscription', endsOn: null });
+    const lapsed = rider({ subscription: { expires_at: new Date(2027, 3, 1, 18).toISOString(), will_renew: false } });
+    assert.deepEqual(riderPlan(lapsed, LIMITS, APRIL_2), { pro: false, endedOn: '2027-04-01' });
+  });
+
+  it('sends a lapsed subscriber “Pro has ended”, but no “Pro ends” before', () => {
+    const expires = new Date(2027, 3, 5, 9).toISOString();
+    const cancelled = rider({ subscription: { expires_at: expires, will_renew: false } });
+    assert.equal(riderPlanNotice(cancelled, riderPlan(cancelled, LIMITS, APRIL_2), APRIL_2), null);
+    const april6 = new Date(2027, 3, 6, 12);
+    assert.equal(riderPlanNotice(cancelled, riderPlan(cancelled, LIMITS, april6), april6)?.notice.kind, 'ended');
+  });
 });
 
 describe('a Free rider’s reminders', () => {

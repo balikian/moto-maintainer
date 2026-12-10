@@ -56,18 +56,44 @@ export const isPaused = (task: { paused_at?: string | null }) => Boolean(task.pa
 /** Pro given by an admin (`pro_grants`): through `endsOn`, or for good if null. */
 export type ProGrant = { endsOn: string | null };
 
+/** A rider's `subscriptions` row, as far as the plan needs it. */
+export type SubscriptionRow = { expires_at: string | null; will_renew: boolean | null };
+
+/** A paid subscription (through RevenueCat), as of a moment. */
+export type ProSubscription = {
+  /** Pro hasn't run out yet. */
+  active: boolean;
+  /** The calendar day Pro runs out (its last day); null if it doesn't. */
+  endsOn: string | null;
+  /** It renews when it runs out, unless the rider cancels first. */
+  renews: boolean;
+};
+
+/**
+ * The subscription as of `now`. Pro lasts until the exact moment the store
+ * says, so `active` is worked out from that; `endsOn` is its calendar day.
+ */
+export function subscriptionAt(row: SubscriptionRow | null | undefined, now: Date): ProSubscription | null {
+  if (!row) return null;
+  if (row.expires_at === null) return { active: true, endsOn: null, renews: row.will_renew === true };
+  const expires = new Date(row.expires_at);
+  if (Number.isNaN(expires.getTime())) return null;
+  return { active: expires.getTime() > now.getTime(), endsOn: toIsoDate(expires), renews: row.will_renew === true };
+}
+
 export type PlanInput = {
   /** Founding riders have Pro for good. */
   founding: boolean;
   grant: ProGrant | null;
+  subscription?: ProSubscription | null;
   /** `plan_settings.free_limits_start_on`: the first day Free's limits apply. Null: everyone has Pro. */
   freeLimitsStartOn: string | null;
   /** The calendar day it is ("YYYY-MM-DD"). */
   today: string;
 };
 
-/** Why a rider has Pro: founding rider, an admin's grant, or everyone's free period. */
-export type ProSource = 'founding' | 'grant' | 'everyone';
+/** Why a rider has Pro: founding rider, a subscription, an admin's grant, or everyone's free period. */
+export type ProSource = 'founding' | 'subscription' | 'grant' | 'everyone';
 
 export type Plan =
   | { pro: true; source: ProSource; /** The last day of Pro; null if it doesn't end. */ endsOn: string | null }
@@ -80,12 +106,17 @@ export function dayBefore(day: string): string {
   return toIsoDate(new Date(date.getFullYear(), date.getMonth(), date.getDate() - 1));
 }
 
-/** Which plan a rider is on today. Of several ways to Pro, the one that lasts longest counts. */
-export function planFor({ founding, grant, freeLimitsStartOn, today }: PlanInput): Plan {
+/**
+ * Which plan a rider is on today. Of several ways to Pro, the one that lasts
+ * longest counts; on a tie, a subscription comes before a grant, and both
+ * before everyone's free period. A subscription that renews doesn't end.
+ */
+export function planFor({ founding, grant, subscription, freeLimitsStartOn, today }: PlanInput): Plan {
   if (founding) return { pro: true, source: 'founding', endsOn: null };
 
   const everyoneEndsOn = freeLimitsStartOn ? dayBefore(freeLimitsStartOn) : null;
   const ways: { source: ProSource; endsOn: string | null }[] = [];
+  if (subscription?.active) ways.push({ source: 'subscription', endsOn: subscription.renews ? null : subscription.endsOn });
   if (grant && (grant.endsOn === null || grant.endsOn >= today)) ways.push({ source: 'grant', endsOn: grant.endsOn });
   if (!freeLimitsStartOn || today < freeLimitsStartOn) ways.push({ source: 'everyone', endsOn: everyoneEndsOn });
 
@@ -94,7 +125,8 @@ export function planFor({ founding, grant, freeLimitsStartOn, today }: PlanInput
     return { pro: true, ...longest };
   }
 
-  const ended = [grant?.endsOn ?? null, everyoneEndsOn].filter((day): day is string => day !== null).sort();
+  const subscriptionEndedOn = subscription && !subscription.active ? subscription.endsOn : null;
+  const ended = [grant?.endsOn ?? null, everyoneEndsOn, subscriptionEndedOn].filter((day): day is string => day !== null).sort();
   return { pro: false, endedOn: ended.at(-1) ?? null };
 }
 
@@ -386,14 +418,17 @@ export type PlanNotice =
 /**
  * The plan notice due today, if any: "Pro ends on …" in the days before an
  * end date (the free period's or a grant's), and "Pro has ended" once after.
- * Each goes once (its key), and only to riders it affects.
+ * Each goes once (its key), and only to riders it affects. A cancelled
+ * subscription gets no "Pro ends on …": the store or Link already tells the
+ * rider (decided 2026-12-10). It does get "Pro has ended", which says what
+ * changed in their garage.
  */
 export function planNoticeFor(plan: Plan, affected: boolean, today: string, sent: Set<string>): PlanNotice | null {
   if (!affected) return null;
   const todayDate = parseIsoDate(today);
   if (!todayDate) return null;
 
-  if (plan.pro && plan.source !== 'founding' && plan.endsOn) {
+  if (plan.pro && plan.source !== 'founding' && plan.source !== 'subscription' && plan.endsOn) {
     const end = parseIsoDate(plan.endsOn);
     const daysLeft = end ? daysBetween(todayDate, end) : -1;
     const key = `plan-ending:${plan.endsOn}`;

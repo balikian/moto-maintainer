@@ -6,6 +6,7 @@ import {
   planEndAffects,
   planFor,
   planNoticeFor,
+  subscriptionAt,
   taskSource,
   type FreeBikeChoice,
   type Plan,
@@ -28,6 +29,7 @@ export function riderPlan(rider: ReminderRider, freeLimitsStartOn: string | null
   return planFor({
     founding: rider.founding === true,
     grant: rider.grant ? { endsOn: rider.grant.ends_on ?? null } : null,
+    subscription: subscriptionAt(rider.subscription, today),
     freeLimitsStartOn,
     today: toIsoDate(today),
   });

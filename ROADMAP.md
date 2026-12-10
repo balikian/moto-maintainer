@@ -1113,9 +1113,19 @@ for now.
     decisions:** subscribing opens Feb 23 with the "Pro ends" emails; no
     "Pro ends on…" email for subscribers, but keep "Pro has ended"; the web
     shows "$3.99 a month" with tax added at checkout; the apps sell only
-    through the stores. **Next:** the owner creates a free RevenueCat
-    account and project "SwingArm"; Claude starts the database and plan
-    logic (neither needs RevenueCat).
+    through the stores. ✅ RevenueCat account and project created (owner,
+    2026-12-10; the project is named "SwingArm: Moto Maintenance").
+  - **Built 2026-12-10: steps 1 and 2 of the build** (on swingarm-test, not
+    production yet). Migration `20261210120000_subscriptions.sql`: the
+    `subscriptions` table (one row per rider, kept after it ends; riders
+    read their own), `save_subscription` (server only, checks the job
+    secret, `CRON_SECRET`, so no new secret), and `reminder_job_data` with
+    each rider's subscription. `planFor` has a new source, `subscription`
+    (`subscriptionAt` turns the row into active/ends/renews as of a moment);
+    a renewing one doesn't end; ties go subscription, grant, everyone; a
+    lapsed one's last day is `endedOn`. A cancelled subscription gets no
+    "Pro ends on…" notice, but does get "Pro has ended". **Next:** the
+    webhook and the sync after a purchase (needs RevenueCat's secret key).
 - Technical: an `entitlements`/`subscriptions` table checked by server actions
   (never only in the UI). Payments: **Stripe** on the web. Apps sold through
   the App Store/Play must use their in-app purchase for digital subscriptions;

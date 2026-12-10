@@ -18,6 +18,7 @@ import {
   planNoticeFor,
   planProSwitch,
   starterMatches,
+  subscriptionAt,
   taskSource,
   type Plan,
   type PlanTask,
@@ -74,6 +75,77 @@ describe('planFor', () => {
   it('remembers the later end when a grant ran out before the free period did', () => {
     const plan = planFor({ ...base, grant: { endsOn: '2027-02-01' }, freeLimitsStartOn: '2027-04-01', today: '2027-05-01' });
     assert.deepEqual(plan, { pro: false, endedOn: '2027-03-31' });
+  });
+
+  describe('with a subscription', () => {
+    const limits = { ...base, freeLimitsStartOn: '2027-03-01', today: '2027-03-10' };
+    const renewing = { active: true, endsOn: '2027-04-09', renews: true };
+    const cancelled = { active: true, endsOn: '2027-04-09', renews: false };
+    const lapsed = { active: false, endsOn: '2027-03-09', renews: false };
+
+    it('gives Pro that doesn’t end while it renews', () => {
+      assert.deepEqual(planFor({ ...limits, subscription: renewing }), { pro: true, source: 'subscription', endsOn: null });
+    });
+
+    it('gives Pro through its last day once cancelled', () => {
+      assert.deepEqual(planFor({ ...limits, subscription: cancelled }), { pro: true, source: 'subscription', endsOn: '2027-04-09' });
+    });
+
+    it('outranks the free period and a grant that last as long', () => {
+      const early = { ...base, freeLimitsStartOn: '2027-03-01', today: '2027-02-24' };
+      assert.deepEqual(planFor({ ...early, subscription: renewing }), { pro: true, source: 'subscription', endsOn: null });
+      assert.deepEqual(planFor({ ...limits, grant: { endsOn: null }, subscription: renewing }), { pro: true, source: 'subscription', endsOn: null });
+      assert.deepEqual(planFor({ ...limits, grant: { endsOn: '2027-04-09' }, subscription: cancelled }), {
+        pro: true,
+        source: 'subscription',
+        endsOn: '2027-04-09',
+      });
+    });
+
+    it('gives way to a longer grant once cancelled', () => {
+      assert.deepEqual(planFor({ ...limits, grant: { endsOn: null }, subscription: cancelled }), { pro: true, source: 'grant', endsOn: null });
+    });
+
+    it('stays behind founding riders', () => {
+      assert.deepEqual(planFor({ ...limits, founding: true, subscription: renewing }), { pro: true, source: 'founding', endsOn: null });
+    });
+
+    it('puts the rider on Free when it runs out, remembering the day', () => {
+      assert.deepEqual(planFor({ ...limits, subscription: lapsed }), { pro: false, endedOn: '2027-03-09' });
+    });
+
+    it('ignores the end of a subscription that is still running', () => {
+      // A subscription is active until the store's moment, even on its last calendar day.
+      assert.deepEqual(planFor({ ...limits, today: '2027-04-09', subscription: cancelled }), {
+        pro: true,
+        source: 'subscription',
+        endsOn: '2027-04-09',
+      });
+    });
+  });
+});
+
+describe('subscriptionAt', () => {
+  const now = new Date(2027, 2, 10, 12, 0); // Mar 10, 2027, noon, local time
+
+  it('has none without a row', () => {
+    assert.equal(subscriptionAt(null, now), null);
+    assert.equal(subscriptionAt(undefined, now), null);
+  });
+
+  it('is active until the moment it expires', () => {
+    const inAnHour = new Date(2027, 2, 10, 13, 0).toISOString();
+    const anHourAgo = new Date(2027, 2, 10, 11, 0).toISOString();
+    assert.deepEqual(subscriptionAt({ expires_at: inAnHour, will_renew: true }, now), { active: true, endsOn: '2027-03-10', renews: true });
+    assert.deepEqual(subscriptionAt({ expires_at: anHourAgo, will_renew: false }, now), { active: false, endsOn: '2027-03-10', renews: false });
+  });
+
+  it('never ends without an expiry', () => {
+    assert.deepEqual(subscriptionAt({ expires_at: null, will_renew: null }, now), { active: true, endsOn: null, renews: false });
+  });
+
+  it('ignores an expiry it can’t read', () => {
+    assert.equal(subscriptionAt({ expires_at: 'soon', will_renew: true }, now), null);
   });
 });
 
@@ -351,6 +423,12 @@ describe('planNoticeFor', () => {
   it('tells only riders it affects, and never founding riders', () => {
     assert.equal(planNoticeFor(ending, false, '2027-03-30', new Set()), null);
     assert.equal(planNoticeFor({ pro: true, source: 'founding', endsOn: null }, true, '2027-03-30', new Set()), null);
+  });
+
+  it('leaves a cancelled subscription’s end to the store, but says when Pro has ended', () => {
+    const cancelled: Plan = { pro: true, source: 'subscription', endsOn: '2027-03-31' };
+    assert.equal(planNoticeFor(cancelled, true, '2027-03-28', new Set()), null);
+    assert.deepEqual(planNoticeFor(FREE, true, '2027-04-01', new Set()), { key: 'plan-ended:2027-03-31', kind: 'ended', endedOn: '2027-03-31' });
   });
 
   it('counts several bikes or manufacturer tasks as affected', () => {

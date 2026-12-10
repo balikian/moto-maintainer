@@ -7,16 +7,19 @@ import {
   planChangesFor,
   planFor,
   READ_ONLY_BIKE_ERROR,
+  subscriptionAt,
   type FreeBikeChoice,
   type Plan,
   type PlanChanges,
   type PlanTask,
+  type SubscriptionRow,
 } from './plans';
 
 // Server actions' view of the signed-in rider's plan (lib/plans.ts). Every
 // limit is checked here on the server, never only in the UI. Row-level
 // security limits these reads to the rider's own rows; founding_riders and
-// pro_grants are filtered by user too, since admins can read everyone's.
+// pro_grants are filtered by user too, since admins can read everyone's
+// (subscriptions too, for when admins can).
 
 export type RiderPlan = {
   plan: Plan;
@@ -29,19 +32,21 @@ export type RiderPlan = {
 };
 
 export async function loadRiderPlan(supabase: SupabaseClient, userId: string): Promise<{ data: RiderPlan } | { error: string }> {
-  const [founding, grant, settings, profile, bikes] = await Promise.all([
+  const [founding, grant, subscription, settings, profile, bikes] = await Promise.all([
     supabase.from('founding_riders').select('user_id').eq('user_id', userId).maybeSingle(),
     supabase.from('pro_grants').select('ends_on').eq('user_id', userId).maybeSingle(),
+    supabase.from('subscriptions').select('expires_at,will_renew').eq('user_id', userId).maybeSingle<SubscriptionRow>(),
     supabase.from('plan_settings').select('free_limits_start_on').maybeSingle(),
     supabase.from('profiles').select('free_bike_id,free_bike_picked_by,active_bike_id').eq('id', userId).maybeSingle(),
     supabase.from('motorcycles').select('id').order('created_at', { ascending: true }),
   ]);
-  const error = founding.error ?? grant.error ?? settings.error ?? profile.error ?? bikes.error;
+  const error = founding.error ?? grant.error ?? subscription.error ?? settings.error ?? profile.error ?? bikes.error;
   if (error) return { error: `Couldn’t check your plan: ${error.message}` };
 
   const plan = planFor({
     founding: founding.data !== null,
     grant: grant.data ? { endsOn: (grant.data.ends_on as string | null) ?? null } : null,
+    subscription: subscriptionAt(subscription.data, new Date()),
     freeLimitsStartOn: (settings.data?.free_limits_start_on as string | null | undefined) ?? null,
     today: todayIsoDate(),
   });
