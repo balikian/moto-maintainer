@@ -1108,11 +1108,14 @@ for now.
     Payments set up, account verified, plan: pay as you go.
   - Then the build: subscriptions table, Stripe checkout, in-app purchase
     in the apps (RevenueCat to tie them together); plan in
-    `docs/payments-plan.md` (2026-12-07, owner reviewing); all before Feb 23,
-    2027 if the date is March 1. **Next:** the owner answers the plan's four
-    "Decide" questions (or takes Claude's picks), then creates a free
-    RevenueCat account and project; Claude starts the database and web
-    checkout once those decisions are in.
+    `docs/payments-plan.md`; all before Feb 23, 2027 if the date is March 1.
+    ✅ **Plan approved (owner, 2026-12-10), with Claude's picks on all four
+    decisions:** subscribing opens Feb 23 with the "Pro ends" emails; no
+    "Pro ends on…" email for subscribers, but keep "Pro has ended"; the web
+    shows "$3.99 a month" with tax added at checkout; the apps sell only
+    through the stores. **Next:** the owner creates a free RevenueCat
+    account and project "SwingArm"; Claude starts the database and plan
+    logic (neither needs RevenueCat).
 - Technical: an `entitlements`/`subscriptions` table checked by server actions
   (never only in the UI). Payments: **Stripe** on the web. Apps sold through
   the App Store/Play must use their in-app purchase for digital subscriptions;

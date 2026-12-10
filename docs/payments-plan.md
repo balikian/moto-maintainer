@@ -3,8 +3,8 @@
 Step 2 of paid tiers: riders can subscribe to Pro ($3.99 a month or $29.99 a
 year, 14-day free trial) on the web, on Android and on the iPhone. It has to
 be live on production by **Feb 23, 2027**, when the "Pro ends" emails go out
-for a March 1 start. Written 2026-12-07; decisions marked **Decide** are the
-owner's.
+for a March 1 start. Written 2026-12-07; approved by the owner 2026-12-10,
+with the picks below on every decision.
 
 ## How it fits together
 
@@ -89,7 +89,7 @@ purchase, so Pro switches on without waiting for the webhook.
 7. The store builds: Android from this PC, iPhone on the Mac, then each
    store's review.
 
-## Decide
+## Decided (2026-12-10: the owner took every pick)
 
 1. **When subscribing opens.** My pick: Feb 23, with the "Pro ends"
    emails. The 14-day trial carries past March 1, so the first charges
