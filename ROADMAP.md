@@ -1138,7 +1138,9 @@ for now.
     (on swingarm-test) ends a saved subscription RevenueCat no longer has.
     Env: `REVENUECAT_SECRET_KEY` (v2, read customers and subscriptions;
     owner put it in `.env.local` 2026-12-10), `REVENUECAT_PROJECT_ID`,
-    `REVENUECAT_WEBHOOK_AUTH`.
+    `REVENUECAT_WEBHOOK_AUTH`. ✅ Project id `projb078f4a4` in `.env.local`;
+    the sync ran end to end against RevenueCat and swingarm-test
+    (2026-12-10, a rider RevenueCat doesn't know: "none").
     - **To check when setting up the stores:** turn on the billing grace
       period in App Store Connect and Play (the decision was that the
       first failed charge doesn't end Pro; without a grace period, the
