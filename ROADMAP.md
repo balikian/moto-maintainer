@@ -1124,8 +1124,25 @@ for now.
     (`subscriptionAt` turns the row into active/ends/renews as of a moment);
     a renewing one doesn't end; ties go subscription, grant, everyone; a
     lapsed one's last day is `endedOn`. A cancelled subscription gets no
-    "Pro ends on…" notice, but does get "Pro has ended". **Next:** the
-    webhook and the sync after a purchase (needs RevenueCat's secret key).
+    "Pro ends on…" notice, but does get "Pro has ended".
+  - **Built 2026-12-10: step 3, the webhook and the sync** (code on
+    `develop`; not tried against RevenueCat yet). `lib/revenuecat.ts`
+    reads a rider from RevenueCat's REST API v2 (the customer's active
+    entitlement decides Pro and until when, grace periods included; the
+    subscriptions add store, product, renewing, trial, manage link) and
+    saves it; `lib/subscriptionSync.ts` is the pure part, with tests.
+    `app/api/revenuecat` (the webhook, `Authorization: Bearer
+    <REVENUECAT_WEBHOOK_AUTH>`) syncs every rider an event names (both
+    sides of a transfer); `syncMySubscriptionAction` syncs the signed-in
+    rider after a purchase. Migration `20261210130000_end_subscription.sql`
+    (on swingarm-test) ends a saved subscription RevenueCat no longer has.
+    Env: `REVENUECAT_SECRET_KEY` (v2, read customers and subscriptions;
+    owner put it in `.env.local` 2026-12-10), `REVENUECAT_PROJECT_ID`,
+    `REVENUECAT_WEBHOOK_AUTH`.
+    - **To check when setting up the stores:** turn on the billing grace
+      period in App Store Connect and Play (the decision was that the
+      first failed charge doesn't end Pro; without a grace period, the
+      store's billing retry has no access, so Pro would end at once).
 - Technical: an `entitlements`/`subscriptions` table checked by server actions
   (never only in the UI). Payments: **Stripe** on the web. Apps sold through
   the App Store/Play must use their in-app purchase for digital subscriptions;
